@@ -1784,6 +1784,86 @@ Incoming Webhooks: Each workspace provisions unique live endpoints (/api/webhook
     });
   }
 
+  // 22. Seed Wave 13 AI Model Router Gateways & Cron Schedule Backfill (idempotent)
+  const existingRoutes = await prisma.modelRoute.count({
+    where: { workspaceId: primaryWs.id },
+  });
+  if (existingRoutes === 0) {
+    await prisma.modelRoute.createMany({
+      data: [
+        {
+          workspaceId: primaryWs.id,
+          name: "Production Copilot Weighted Split",
+          slug: "prod-chat-router",
+          strategy: "WEIGHTED",
+          targetsJson: JSON.stringify([
+            { model: "zifon-ultra-4", weightPct: 60, maxLatencyMs: 650, circuitOpen: false },
+            { model: "claude-3.7-sonnet", weightPct: 25, maxLatencyMs: 800, circuitOpen: false },
+            { model: "gpt-4.1", weightPct: 15, maxLatencyMs: 750, circuitOpen: false },
+          ]),
+          fallbackModel: "zifon-ops-fast",
+          timeoutMs: 1200,
+          enabled: true,
+          requestsCount: 18420,
+          failoverCount: 14,
+          avgLatencyMs: 214,
+        },
+        {
+          workspaceId: primaryWs.id,
+          name: "Sub-150ms Support Triage Gateway",
+          slug: "low-latency-triage",
+          strategy: "LATENCY_FIRST",
+          targetsJson: JSON.stringify([
+            { model: "zifon-ops-fast", weightPct: 70, maxLatencyMs: 250, circuitOpen: false },
+            { model: "llama-3.3-70b", weightPct: 30, maxLatencyMs: 350, circuitOpen: false },
+          ]),
+          fallbackModel: "gpt-4.1",
+          timeoutMs: 800,
+          enabled: true,
+          requestsCount: 34210,
+          failoverCount: 6,
+          avgLatencyMs: 128,
+        },
+        {
+          workspaceId: primaryWs.id,
+          name: "FinOps Cost-Optimized Classification",
+          slug: "finops-eco-gateway",
+          strategy: "COST_FIRST",
+          targetsJson: JSON.stringify([
+            { model: "zifon-ops-fast", weightPct: 50, maxLatencyMs: 300, circuitOpen: false },
+            { model: "llama-3.3-70b", weightPct: 30, maxLatencyMs: 400, circuitOpen: false },
+            { model: "gpt-4.1", weightPct: 20, maxLatencyMs: 700, circuitOpen: false },
+          ]),
+          fallbackModel: "zifon-ultra-4",
+          timeoutMs: 1000,
+          enabled: true,
+          requestsCount: 9840,
+          failoverCount: 2,
+          avgLatencyMs: 142,
+        },
+      ],
+    });
+  }
+
+  // Ensure at least 2 workflows have valid cron schedules for /app/schedules
+  const scheduledCount = await prisma.workflow.count({
+    where: { workspaceId: primaryWs.id, scheduleCron: { not: null } },
+  });
+  if (scheduledCount < 2) {
+    const candidates = await prisma.workflow.findMany({
+      where: { workspaceId: primaryWs.id, scheduleCron: null },
+      orderBy: { createdAt: "asc" },
+      take: 2 - scheduledCount,
+    });
+    const defaultCrons = ["30 8 * * 1-5", "0 */4 * * *"];
+    for (let i = 0; i < candidates.length; i++) {
+      await prisma.workflow.update({
+        where: { id: candidates[i].id },
+        data: { scheduleCron: defaultCrons[i % defaultCrons.length] },
+      });
+    }
+  }
+
   console.log("Zifon seed completed successfully!");
 }
 

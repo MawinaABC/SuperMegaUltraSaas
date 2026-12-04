@@ -165,19 +165,19 @@ export function VaultClient() {
           <Lock className="h-4 w-4 text-[#635bff]" /> Encrypt & Store New Secret
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <input
             value={keyName}
             onChange={(e) => setKeyName(e.target.value)}
             placeholder="KEY_NAME (e.g., ANTHROPIC_API_KEY)"
-            className="md:col-span-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.04] px-3.5 py-2 font-mono text-xs outline-none focus:border-[#635bff]"
+            className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.04] px-3.5 py-2 font-mono text-xs outline-none focus:border-[#635bff]"
           />
           <select
             value={environment}
             onChange={(e) =>
               setEnvironment(e.target.value as "PRODUCTION" | "STAGING" | "DEVELOPMENT")
             }
-            className="md:col-span-2 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0e1022] px-3 pr-7 py-2 text-xs outline-none focus:border-[#635bff]"
+            className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0e1022] px-3 pr-7 py-2 text-xs outline-none focus:border-[#635bff]"
           >
             <option value="PRODUCTION">PRODUCTION</option>
             <option value="STAGING">STAGING</option>
@@ -187,14 +187,14 @@ export function VaultClient() {
             type="password"
             value={value}
             onChange={(e) => setValue(e.target.value)}
-            placeholder="Secret plaintext value (encrypted immediately)"
-            className="md:col-span-4 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.04] px-3.5 py-2 font-mono text-xs outline-none focus:border-[#635bff]"
+            placeholder="Secret value (AES-256-GCM encrypted)"
+            className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.04] px-3.5 py-2 font-mono text-xs outline-none focus:border-[#635bff]"
           />
           <input
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Usage description (optional)"
-            className="md:col-span-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.04] px-3.5 py-2 text-xs outline-none focus:border-[#635bff]"
+            className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.04] px-3.5 py-2 text-xs outline-none focus:border-[#635bff]"
           />
         </div>
 

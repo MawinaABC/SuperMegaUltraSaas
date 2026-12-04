@@ -203,12 +203,12 @@ export function AlertsClient() {
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Rule name (e.g., FinOps Hard Cap Warning)"
-            className="md:col-span-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.04] px-3 py-2 text-xs outline-none focus:border-[#635bff]"
+            className="md:col-span-5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.04] px-3.5 py-2 text-xs outline-none focus:border-[#635bff]"
           />
           <select
             value={metricKey}
             onChange={(e) => setMetricKey(e.target.value)}
-            className="md:col-span-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0e1022] px-3 pr-7 py-2 text-xs outline-none focus:border-[#635bff]"
+            className="md:col-span-4 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0e1022] px-3 pr-7 py-2 text-xs outline-none focus:border-[#635bff]"
           >
             {Object.entries(METRIC_LABELS).map(([k, meta]) => (
               <option key={k} value={k}>
@@ -219,7 +219,7 @@ export function AlertsClient() {
           <select
             value={operator}
             onChange={(e) => setOperator(e.target.value)}
-            className="md:col-span-1 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0e1022] px-2 py-2 font-mono text-xs outline-none focus:border-[#635bff]"
+            className="md:col-span-1 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0e1022] px-2.5 py-2 font-mono text-xs outline-none focus:border-[#635bff]"
           >
             <option value="GT">&gt;</option>
             <option value="GTE">&gt;=</option>
@@ -230,41 +230,43 @@ export function AlertsClient() {
             type="number"
             value={threshold}
             onChange={(e) => setThreshold(Number(e.target.value))}
-            className="md:col-span-1 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.04] px-2.5 py-2 font-mono text-xs outline-none focus:border-[#635bff]"
-          />
-          <select
-            value={channel}
-            onChange={(e) => setChannel(e.target.value)}
-            className="md:col-span-2 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0e1022] px-2.5 pr-7 py-2 text-xs outline-none focus:border-[#635bff]"
-          >
-            <option value="SLACK">Slack</option>
-            <option value="PAGERDUTY">PagerDuty</option>
-            <option value="EMAIL">Email</option>
-            <option value="WEBHOOK">Webhook</option>
-          </select>
-          <input
-            value={target}
-            onChange={(e) => setTarget(e.target.value)}
-            placeholder="#channel or email"
-            className="md:col-span-2 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.04] px-3 py-2 text-xs outline-none focus:border-[#635bff]"
+            className="md:col-span-2 min-w-[96px] rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.04] px-3 py-2 font-mono text-xs outline-none focus:border-[#635bff]"
           />
         </div>
 
-        <div className="flex items-center justify-between flex-wrap gap-2">
-          <div className="flex items-center gap-2 text-xs text-slate-500">
-            <span>Cooldown (min):</span>
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3 flex-1">
+            <select
+              value={channel}
+              onChange={(e) => setChannel(e.target.value)}
+              className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0e1022] px-3 pr-7 py-2 text-xs outline-none focus:border-[#635bff]"
+            >
+              <option value="SLACK">Slack</option>
+              <option value="PAGERDUTY">PagerDuty</option>
+              <option value="EMAIL">Email</option>
+              <option value="WEBHOOK">Webhook</option>
+            </select>
             <input
-              type="number"
-              min={1}
-              max={1440}
-              value={cooldownMinutes}
-              onChange={(e) => setCooldownMinutes(Number(e.target.value))}
-              className="w-20 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.04] px-2 py-1 font-mono text-xs"
+              value={target}
+              onChange={(e) => setTarget(e.target.value)}
+              placeholder="#channel or email"
+              className="w-52 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.04] px-3 py-2 text-xs outline-none focus:border-[#635bff]"
             />
+            <div className="flex items-center gap-2 text-xs text-slate-500">
+              <span>Cooldown (min):</span>
+              <input
+                type="number"
+                min={1}
+                max={1440}
+                value={cooldownMinutes}
+                onChange={(e) => setCooldownMinutes(Number(e.target.value))}
+                className="w-20 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.04] px-2.5 py-1.5 font-mono text-xs"
+              />
+            </div>
           </div>
           <button
             type="submit"
-            className="shrink-0 whitespace-nowrap rounded-xl bg-[#635bff] px-4 py-2 text-xs font-semibold text-white hover:opacity-95 cursor-pointer"
+            className="shrink-0 whitespace-nowrap rounded-xl bg-[#635bff] px-5 py-2 text-xs font-semibold text-white hover:opacity-95 cursor-pointer"
           >
             Save Alert Rule
           </button>

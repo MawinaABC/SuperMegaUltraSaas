@@ -70,6 +70,7 @@ model Workspace {
   alertRules          AlertRule[]
   alertEvents         AlertEvent[]
   installedBlueprints InstalledBlueprint[]
+  modelRoutes         ModelRoute[]
 }
 
 model WorkspaceMember {
@@ -767,5 +768,26 @@ model InstalledBlueprint {
   workspace     Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@unique([workspaceId, blueprintSlug])
+  @@index([workspaceId])
+}
+
+model ModelRoute {
+  id            String    @id @default(cuid())
+  workspaceId   String
+  name          String
+  slug          String
+  strategy      String    @default("WEIGHTED") // WEIGHTED | LATENCY_FIRST | COST_FIRST | FAILOVER
+  targetsJson   String    @default("[]")
+  fallbackModel String    @default("zifon-ops-fast")
+  timeoutMs     Int       @default(1200)
+  enabled       Boolean   @default(true)
+  requestsCount Int       @default(0)
+  failoverCount Int       @default(0)
+  avgLatencyMs  Int       @default(190)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  workspace     Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, slug])
   @@index([workspaceId])
 }

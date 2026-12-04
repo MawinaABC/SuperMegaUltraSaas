@@ -209,6 +209,32 @@ export async function GET() {
           },
         },
       },
+      "/api/v1/router/complete": {
+        post: {
+          summary: "Execute weighted / failover AI Model Router gateway completion",
+          tags: ["AI Model Router"],
+          security: [{ BearerAuth: [] }],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["prompt"],
+                  properties: {
+                    routeSlug: { type: "string", example: "prod-chat-router" },
+                    prompt: { type: "string", example: "Summarize Q4 pipeline health" },
+                    simulatePrimaryOutage: { type: "boolean", default: false },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            "200": { description: "Routed model completion with failover status, latency, and USD cost" },
+          },
+        },
+      },
       "/api/webhooks/{token}": {
         post: {
           summary: "Ingest real-time third-party webhook & auto-trigger linked workflow",
