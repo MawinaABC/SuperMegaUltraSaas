@@ -35,8 +35,11 @@ import {
   History,
   Download,
   Upload,
+  Gauge,
+  AlertTriangle,
 } from "lucide-react";
 import { computeGraphDiff } from "@/lib/workflow-diff";
+import type { StressBenchmarkReport } from "@/lib/stress-engine";
 
 interface ZifonNodeData extends Record<string, unknown> {
   label: string;
@@ -174,9 +177,15 @@ export function WorkflowStudioClient({ workflowId }: { workflowId: string }) {
   const [nodes, setNodes, onNodesChange] = useNodesState<ZifonFlowNode>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
-  const [inspectorTab, setInspectorTab] = useState<"config" | "trace" | "history" | "versions">("trace");
+  const [inspectorTab, setInspectorTab] = useState<
+    "config" | "trace" | "history" | "versions" | "stress"
+  >("trace");
   const [snapshots, setSnapshots] = useState<SnapshotRecord[]>([]);
   const [restoringId, setRestoringId] = useState<string | null>(null);
+  const [stressIterations, setStressIterations] = useState<number>(25);
+  const [stressChaosPct, setStressChaosPct] = useState<number>(5);
+  const [stressRunning, setStressRunning] = useState(false);
+  const [stressReport, setStressReport] = useState<StressBenchmarkReport | null>(null);
   const [testPayload, setTestPayload] = useState(
     JSON.stringify({ event: "lead.created", company: "QuantumPay", seats: 145 }, null, 2)
   );
@@ -540,13 +549,14 @@ export function WorkflowStudioClient({ workflowId }: { workflowId: string }) {
 
         {/* Right Inspector & Trace Drawer */}
         <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0c0d1b] p-4 flex flex-col max-h-[650px]">
-          <div className="grid grid-cols-4 gap-1 rounded-xl bg-slate-100 dark:bg-white/[0.05] p-1 text-[10px] font-semibold mb-4">
+          <div className="grid grid-cols-5 gap-1 rounded-xl bg-slate-100 dark:bg-white/[0.05] p-1 text-[10px] font-semibold mb-4">
             {(
               [
                 { id: "config", label: "Node" },
                 { id: "trace", label: "Trace" },
                 { id: "history", label: "Runs" },
-                { id: "versions", label: "Versions" },
+                { id: "versions", label: "Diff" },
+                { id: "stress", label: "Stress" },
               ] as const
             ).map((t) => (
               <button
@@ -826,6 +836,183 @@ export function WorkflowStudioClient({ workflowId }: { workflowId: string }) {
                     </div>
                   );
                 })
+              )}
+            </div>
+          )}
+
+          {inspectorTab === "stress" && (
+            <div className="flex-1 overflow-y-auto space-y-3.5">
+              <div className="rounded-xl border border-slate-200/80 dark:border-white/10 bg-slate-50/70 dark:bg-[#070812] p-3 space-y-3">
+                <div className="flex items-center gap-1.5 text-xs font-bold">
+                  <Gauge className="h-3.5 w-3.5 text-[#635bff]" /> Chaos & Load Stress Lab
+                </div>
+
+                <div>
+                  <div className="text-[10px] font-semibold text-slate-400 mb-1">
+                    Concurrent Iterations
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {[10, 25, 50].map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        onClick={() => setStressIterations(n)}
+                        className={`rounded-lg py-1.5 text-[11px] font-bold transition cursor-pointer ${
+                          stressIterations === n
+                            ? "bg-[#635bff] text-white"
+                            : "bg-white dark:bg-white/[0.05] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-white/10"
+                        }`}
+                      >
+                        {n} runs
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="text-[10px] font-semibold text-slate-400 mb-1">
+                    Chaos Fault Injection
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {[0, 5, 15].map((pct) => (
+                      <button
+                        key={pct}
+                        type="button"
+                        onClick={() => setStressChaosPct(pct)}
+                        className={`rounded-lg py-1.5 text-[11px] font-bold transition cursor-pointer ${
+                          stressChaosPct === pct
+                            ? "bg-amber-500 text-white"
+                            : "bg-white dark:bg-white/[0.05] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-white/10"
+                        }`}
+                      >
+                        {pct}% faults
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={stressRunning}
+                  onClick={async () => {
+                    setStressRunning(true);
+                    const res = await fetch(`/api/workflows/${workflowId}/stress`, {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        iterations: stressIterations,
+                        chaosFaultRate: stressChaosPct / 100,
+                      }),
+                    });
+                    setStressRunning(false);
+                    if (res.ok) {
+                      const json = await res.json();
+                      setStressReport(json.report);
+                      setToast(
+                        `Stress test complete: P95 ${json.report.percentiles.p95Ms}ms · ${json.report.slaPct}% SLA`
+                      );
+                      setTimeout(() => setToast(null), 3500);
+                    }
+                  }}
+                  className="w-full rounded-xl bg-gradient-to-r from-[#685ef7] to-[#5648e6] py-2 text-xs font-semibold text-white shadow-sm hover:opacity-95 disabled:opacity-60 cursor-pointer"
+                >
+                  {stressRunning ? "Running Stress Batch..." : "Run Stress Benchmark"}
+                </button>
+              </div>
+
+              {stressReport ? (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="rounded-xl border border-slate-200/80 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.03] p-2.5">
+                      <div className="text-[10px] text-slate-400">P50 / P95 Latency</div>
+                      <div className="text-xs font-bold mt-0.5">
+                        {stressReport.percentiles.p50Ms}ms /{" "}
+                        <span className="text-[#5b4ce6] dark:text-[#b4b2ff]">
+                          {stressReport.percentiles.p95Ms}ms
+                        </span>
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-slate-200/80 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.03] p-2.5">
+                      <div className="text-[10px] text-slate-400">P99 / Resilience SLA</div>
+                      <div className="text-xs font-bold mt-0.5">
+                        {stressReport.percentiles.p99Ms}ms ·{" "}
+                        <span
+                          className={
+                            stressReport.slaPct >= 95
+                              ? "text-emerald-600 dark:text-emerald-400"
+                              : "text-amber-500"
+                          }
+                        >
+                          {stressReport.slaPct}%
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Latency Distribution Histogram */}
+                  <div className="rounded-xl border border-slate-200/80 dark:border-white/10 bg-slate-50/70 dark:bg-[#070812] p-3 space-y-2">
+                    <div className="flex items-center justify-between text-[10px] font-bold uppercase text-slate-400">
+                      <span>Latency Histogram</span>
+                      <span>{stressReport.percentiles.throughputOpsPerSec} ops/s</span>
+                    </div>
+                    {(() => {
+                      const maxBucket = Math.max(
+                        1,
+                        ...stressReport.percentiles.histogram.map((b) => b.count)
+                      );
+                      return stressReport.percentiles.histogram.map((b) => (
+                        <div key={b.bucket} className="space-y-0.5">
+                          <div className="flex justify-between text-[10px]">
+                            <span className="font-mono text-slate-500 dark:text-slate-300">
+                              {b.bucket}
+                            </span>
+                            <span className="font-bold">{b.count}</span>
+                          </div>
+                          <div className="h-2 w-full rounded-full bg-slate-200/80 dark:bg-white/10 overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-gradient-to-r from-[#8b8df8] to-[#5848e8]"
+                              style={{ width: `${Math.max(4, (b.count / maxBucket) * 100)}%` }}
+                            />
+                          </div>
+                        </div>
+                      ));
+                    })()}
+                  </div>
+
+                  {stressReport.bottleneckNode && (
+                    <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-[11px]">
+                      <div className="font-bold text-amber-700 dark:text-amber-300">
+                        Bottleneck Node: {stressReport.bottleneckNode.nodeLabel}
+                      </div>
+                      <div className="text-amber-700/80 dark:text-amber-200/80 mt-0.5">
+                        Avg {stressReport.bottleneckNode.avgDurationMs}ms ({stressReport.bottleneckNode.sharePct}% of critical path)
+                      </div>
+                    </div>
+                  )}
+
+                  {stressReport.sampleFailures.length > 0 && (
+                    <div className="space-y-1.5">
+                      <div className="text-[10px] font-bold uppercase text-rose-500 flex items-center gap-1">
+                        <AlertTriangle className="h-3 w-3" /> Injected Chaos Faults ({stressReport.failed})
+                      </div>
+                      {stressReport.sampleFailures.map((f) => (
+                        <div
+                          key={`${f.iteration}-${f.failedNode}`}
+                          className="rounded-lg border border-rose-500/20 bg-rose-500/5 p-2 text-[10px]"
+                        >
+                          <div className="font-bold text-rose-500">
+                            Run #{f.iteration} · {f.failedNode}
+                          </div>
+                          <div className="text-slate-500 dark:text-slate-300">{f.error}</div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="py-6 text-center text-xs text-slate-400">
+                  Run a synthetic chaos & load batch to compute P50/P95/P99 histograms and critical-path bottlenecks.
+                </div>
               )}
             </div>
           )}

@@ -26,7 +26,7 @@ export default async function PublicSharePage({
   });
 
   const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-  const [metrics, workflows] = await Promise.all([
+  const [metrics, workflows, incidents] = await Promise.all([
     prisma.metricPoint.findMany({
       where: { workspaceId: link.workspaceId, timestamp: { gte: since } },
       orderBy: { timestamp: "asc" },
@@ -36,6 +36,20 @@ export default async function PublicSharePage({
       orderBy: { runCount: "desc" },
       take: 6,
       select: { id: true, name: true, status: true, runCount: true, successRate: true },
+    }),
+    prisma.statusIncident.findMany({
+      where: { workspaceId: link.workspaceId },
+      orderBy: { createdAt: "desc" },
+      take: 6,
+      select: {
+        id: true,
+        title: true,
+        severity: true,
+        status: true,
+        component: true,
+        message: true,
+        createdAt: true,
+      },
     }),
   ]);
 
@@ -65,6 +79,10 @@ export default async function PublicSharePage({
         revenue: Math.round(m.revenue),
       }))}
       workflows={workflows}
+      incidents={incidents.map((inc) => ({
+        ...inc,
+        createdAt: inc.createdAt.toISOString(),
+      }))}
     />
   );
 }

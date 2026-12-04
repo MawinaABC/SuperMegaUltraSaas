@@ -33,6 +33,8 @@ import {
   Keyboard,
   ShieldAlert,
   Flag,
+  DollarSign,
+  Radio,
 } from "lucide-react";
 import { ZifonLogo } from "@/components/brand/ZifonLogo";
 import { CommandPalette } from "./CommandPalette";
@@ -83,6 +85,8 @@ const NAV_GROUPS = [
       { href: "/app/integrations", label: "Integrations", icon: Plug },
       { href: "/app/guardrails", label: "AI Guardrails", icon: ShieldAlert },
       { href: "/app/flags", label: "Feature Flags", icon: Flag },
+      { href: "/app/finops", label: "AI FinOps", icon: DollarSign },
+      { href: "/app/status", label: "Status & Incidents", icon: Radio },
       { href: "/app/reports", label: "Reports", icon: FileText },
       { href: "/app/security", label: "Security & API", icon: ShieldCheck },
     ],

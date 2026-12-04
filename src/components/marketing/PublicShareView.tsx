@@ -11,9 +11,19 @@ import {
   CartesianGrid,
   Tooltip,
 } from "recharts";
-import { Activity, ShieldCheck, CheckCircle2, Eye, ArrowRight } from "lucide-react";
+import { Activity, ShieldCheck, CheckCircle2, Eye, ArrowRight, AlertTriangle, Wrench } from "lucide-react";
 import { ZifonLogo } from "@/components/brand/ZifonLogo";
 import { formatCompactNumber, formatCurrency } from "@/lib/utils";
+
+interface PublicIncident {
+  id: string;
+  title: string;
+  severity: string;
+  status: string;
+  component: string;
+  message: string;
+  createdAt: string;
+}
 
 interface PublicShareProps {
   title: string;
@@ -30,6 +40,7 @@ interface PublicShareProps {
   };
   series: Array<{ label: string; incomingOps: number; revenue: number }>;
   workflows: Array<{ id: string; name: string; status: string; runCount: number; successRate: number }>;
+  incidents?: PublicIncident[];
 }
 
 export function PublicShareView({
@@ -41,7 +52,12 @@ export function PublicShareView({
   kpis,
   series,
   workflows,
+  incidents = [],
 }: PublicShareProps) {
+  const activeIncident = incidents.find(
+    (inc) => inc.status !== "RESOLVED" && inc.severity !== "MAINTENANCE"
+  );
+
   return (
     <div className="min-h-screen bg-[#05060f] text-white">
       <header className="border-b border-white/[0.07] bg-[#070814]/85 backdrop-blur-xl">
@@ -50,10 +66,17 @@ export function PublicShareView({
             <ZifonLogo size="md" />
           </Link>
           <div className="flex items-center gap-3 text-xs">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-3 py-1 font-semibold text-emerald-300">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              All Systems Operational
-            </span>
+            {activeIncident ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 border border-amber-500/35 px-3 py-1 font-semibold text-amber-300">
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" />
+                Active Incident — {activeIncident.status}
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-3 py-1 font-semibold text-emerald-300">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                All Systems Operational
+              </span>
+            )}
             <Link
               href="/signup"
               className="zifon-btn-primary hidden sm:inline-flex items-center gap-1 rounded-xl px-4 py-2 font-semibold text-white"
@@ -162,6 +185,59 @@ export function PublicShareView({
                   </span>
                 </div>
               ))}
+            </div>
+          </div>
+        )}
+
+        {/* Live Incident & Maintenance Timeline */}
+        {incidents.length > 0 && (
+          <div className="zifon-card rounded-2xl p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-sm font-semibold">Live Incident & Maintenance Timeline</h2>
+              <span className="text-xs text-[#8a8dab]">{incidents.length} recent notices</span>
+            </div>
+            <div className="space-y-3">
+              {incidents.map((inc) => {
+                const isResolved = inc.status === "RESOLVED";
+                const isMaint = inc.severity === "MAINTENANCE";
+                return (
+                  <div
+                    key={inc.id}
+                    className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-4 space-y-1.5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        {isMaint ? (
+                          <Wrench className="h-4 w-4 text-sky-400 shrink-0" />
+                        ) : isResolved ? (
+                          <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+                        ) : (
+                          <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0" />
+                        )}
+                        <span className="text-sm font-semibold text-white">{inc.title}</span>
+                      </div>
+                      <div className="flex items-center gap-2 text-[11px]">
+                        <span className="rounded-full bg-white/[0.06] px-2.5 py-0.5 text-[#a8abcc]">
+                          {inc.component}
+                        </span>
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 font-bold ${
+                            isResolved
+                              ? "bg-emerald-500/15 text-emerald-300"
+                              : "bg-amber-500/15 text-amber-300"
+                          }`}
+                        >
+                          {inc.status}
+                        </span>
+                      </div>
+                    </div>
+                    <p className="text-xs text-[#9c9fbe] leading-relaxed">{inc.message}</p>
+                    <div className="text-[11px] text-[#737697]">
+                      {new Date(inc.createdAt).toLocaleString()}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}

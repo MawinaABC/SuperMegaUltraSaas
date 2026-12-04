@@ -14,6 +14,8 @@ model User {
   name         String
   avatarUrl    String?
   role         String            @default("USER")
+  totpSecret   String?
+  totpEnabled  Boolean           @default(false)
   createdAt    DateTime          @default(now())
   updatedAt    DateTime          @updatedAt
   memberships  WorkspaceMember[]
@@ -57,6 +59,10 @@ model Workspace {
   guardrailPolicies  GuardrailPolicy[]
   guardrailIncidents GuardrailIncident[]
   featureFlags       FeatureFlag[]
+  finOpsBudget       FinOpsBudget?
+  tokenUsageRecords  TokenUsageRecord[]
+  ssoConfig          SsoConfig?
+  statusIncidents    StatusIncident[]
 }
 
 model WorkspaceMember {
@@ -551,4 +557,60 @@ model FeatureFlag {
 
   @@unique([workspaceId, key])
   @@index([workspaceId])
+}
+
+model FinOpsBudget {
+  id                   String    @id @default(cuid())
+  workspaceId          String    @unique
+  monthlyLimitUsd      Float     @default(2500)
+  alertThresholdPct    Int       @default(80)
+  semanticCacheEnabled Boolean   @default(true)
+  activeModelTier      String    @default("BALANCED") // MAX_QUALITY | BALANCED | ECO_TURBO
+  updatedAt            DateTime  @updatedAt
+  workspace            Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+}
+
+model TokenUsageRecord {
+  id           String    @id @default(cuid())
+  workspaceId  String
+  sourceType   String    // WORKFLOW | COPILOT | AGENT | PROMPT
+  sourceName   String
+  model        String
+  inputTokens  Int
+  outputTokens Int
+  cachedTokens Int       @default(0)
+  costUsd      Float
+  latencyMs    Int       @default(240)
+  createdAt    DateTime  @default(now())
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+}
+
+model SsoConfig {
+  id                     String    @id @default(cuid())
+  workspaceId            String    @unique
+  provider               String    @default("OKTA") // OKTA | ENTRA_ID | GOOGLE_WORKSPACE | ONELOGIN
+  entityId               String
+  ssoUrl                 String
+  certificateFingerprint String
+  allowedDomains         String    @default("zifon.ai")
+  enforced               Boolean   @default(false)
+  updatedAt              DateTime  @updatedAt
+  workspace              Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+}
+
+model StatusIncident {
+  id          String    @id @default(cuid())
+  workspaceId String
+  title       String
+  severity    String    @default("MINOR") // MINOR | MAJOR | MAINTENANCE
+  status      String    @default("RESOLVED") // INVESTIGATING | IDENTIFIED | MONITORING | RESOLVED
+  component   String    @default("Workflow Execution Engine")
+  message     String
+  createdAt   DateTime  @default(now())
+  resolvedAt  DateTime?
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
 }

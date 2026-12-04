@@ -271,17 +271,17 @@ export function GuardrailsClient() {
           <table className="w-full text-left text-xs">
             <thead className="border-b border-slate-200 dark:border-white/10 text-[10px] uppercase text-slate-400">
               <tr>
-                <th className="py-2.5 px-3">Action</th>
-                <th className="py-2.5 px-3">Source</th>
-                <th className="py-2.5 px-3">Risk</th>
+                <th className="py-2.5 px-3 whitespace-nowrap">Action</th>
+                <th className="py-2.5 px-3 whitespace-nowrap">Source</th>
+                <th className="py-2.5 px-3 whitespace-nowrap">Risk</th>
                 <th className="py-2.5 px-3">Sanitized Preview</th>
-                <th className="py-2.5 px-3 text-right">Time</th>
+                <th className="py-2.5 px-3 text-right whitespace-nowrap">Time</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-white/[0.05]">
               {incidents.map((inc) => (
                 <tr key={inc.id}>
-                  <td className="py-2.5 px-3">
+                  <td className="py-2.5 px-3 whitespace-nowrap">
                     <span
                       className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
                         inc.actionTaken === "BLOCKED"
@@ -292,12 +292,12 @@ export function GuardrailsClient() {
                       {inc.actionTaken}
                     </span>
                   </td>
-                  <td className="py-2.5 px-3 font-mono">{inc.source}</td>
-                  <td className="py-2.5 px-3 font-bold">{inc.riskScore}/100</td>
-                  <td className="py-2.5 px-3 text-slate-500 dark:text-[#9c9fbe] max-w-md truncate">
+                  <td className="py-2.5 px-3 font-mono whitespace-nowrap">{inc.source}</td>
+                  <td className="py-2.5 px-3 font-bold whitespace-nowrap">{inc.riskScore}/100</td>
+                  <td className="py-2.5 px-3 text-slate-500 dark:text-[#9c9fbe] max-w-[240px] xl:max-w-sm truncate">
                     {inc.sanitizedPreview}
                   </td>
-                  <td className="py-2.5 px-3 text-right text-slate-400">
+                  <td className="py-2.5 px-3 text-right text-slate-400 whitespace-nowrap">
                     {new Date(inc.createdAt).toLocaleString()}
                   </td>
                 </tr>

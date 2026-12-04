@@ -1269,6 +1269,133 @@ Incoming Webhooks: Each workspace provisions unique live endpoints (/api/webhook
     });
   }
 
+  // 19. Seed Wave 10 FinOps Budget, 30d Token Usage Records, SAML 2.0 SSO Config & Status Incidents (idempotent)
+  const wave10Now = new Date();
+  await prisma.finOpsBudget.upsert({
+    where: { workspaceId: primaryWs.id },
+    update: {},
+    create: {
+      workspaceId: primaryWs.id,
+      monthlyLimitUsd: 2500,
+      alertThresholdPct: 80,
+      semanticCacheEnabled: true,
+      activeModelTier: "BALANCED",
+    },
+  });
+
+  const existingTokenUsage = await prisma.tokenUsageRecord.count({
+    where: { workspaceId: primaryWs.id },
+  });
+  if (existingTokenUsage === 0) {
+    const models = [
+      { model: "zifon-ultra-4", inRate: 2.5, outRate: 10.0, cacheRate: 0.4, sourceType: "WORKFLOW", sourceName: "AI Lead Qualification & Slack Alert" },
+      { model: "claude-3.7-sonnet", inRate: 3.0, outRate: 15.0, cacheRate: 0.3, sourceType: "AGENT", sourceName: "RevOps Autonomous Qualifier" },
+      { model: "gpt-4.1", inRate: 2.0, outRate: 8.0, cacheRate: 0.5, sourceType: "COPILOT", sourceName: "Executive Intelligence Copilot" },
+      { model: "zifon-ops-fast", inRate: 0.35, outRate: 1.2, cacheRate: 0.08, sourceType: "WORKFLOW", sourceName: "Webhook Schema Normalizer" },
+      { model: "llama-3.3-70b", inRate: 0.45, outRate: 1.4, cacheRate: 0.1, sourceType: "PROMPT", sourceName: "Support Triage Classifier" },
+    ];
+
+    const tokenRows: Array<{
+      workspaceId: string;
+      sourceType: string;
+      sourceName: string;
+      model: string;
+      inputTokens: number;
+      outputTokens: number;
+      cachedTokens: number;
+      costUsd: number;
+      latencyMs: number;
+      createdAt: Date;
+    }> = [];
+
+    for (let dayOffset = 29; dayOffset >= 0; dayOffset--) {
+      for (let slot = 0; slot < 2; slot++) {
+        const m = models[(dayOffset + slot * 2) % models.length];
+        const waveFactor = 0.85 + (((dayOffset * 13 + slot * 7) % 10) * 0.04);
+        const inputTokens = Math.round(3_600_000 * waveFactor);
+        const cachedTokens = Math.round(inputTokens * (0.28 + ((dayOffset % 4) * 0.05)));
+        const uncachedInput = Math.max(0, inputTokens - cachedTokens);
+        const outputTokens = Math.round(920_000 * waveFactor);
+        const costUsd = Number(
+          (
+            (uncachedInput / 1_000_000) * m.inRate +
+            (cachedTokens / 1_000_000) * m.cacheRate +
+            (outputTokens / 1_000_000) * m.outRate
+          ).toFixed(4)
+        );
+        const ts = new Date(wave10Now.getTime() - dayOffset * 24 * 60 * 60 * 1000 - slot * 6 * 60 * 60 * 1000);
+        tokenRows.push({
+          workspaceId: primaryWs.id,
+          sourceType: m.sourceType,
+          sourceName: m.sourceName,
+          model: m.model,
+          inputTokens,
+          outputTokens,
+          cachedTokens,
+          costUsd,
+          latencyMs: 140 + ((dayOffset * 19 + slot * 31) % 210),
+          createdAt: ts,
+        });
+      }
+    }
+
+    await prisma.tokenUsageRecord.createMany({ data: tokenRows });
+  }
+
+  await prisma.ssoConfig.upsert({
+    where: { workspaceId: primaryWs.id },
+    update: {},
+    create: {
+      workspaceId: primaryWs.id,
+      provider: "OKTA",
+      entityId: "https://zifon-enterprise.okta.com/exk92a1f8c3",
+      ssoUrl: "https://zifon-enterprise.okta.com/app/zifon_ai_ops/exk92a1f8c3/sso/saml",
+      certificateFingerprint: "SHA256:9F:4C:22:8A:E1:7B:03:D6:55:1A:4F:8C:92:0E:B3:71",
+      allowedDomains: "zifon.ai,acme-ops.io",
+      enforced: false,
+    },
+  });
+
+  const existingIncidents = await prisma.statusIncident.count({
+    where: { workspaceId: primaryWs.id },
+  });
+  if (existingIncidents === 0) {
+    await prisma.statusIncident.createMany({
+      data: [
+        {
+          workspaceId: primaryWs.id,
+          title: "Scheduled EU-West Vector Index Compaction",
+          severity: "MAINTENANCE",
+          status: "RESOLVED",
+          component: "RAG Semantic Search Cluster",
+          message: "Zero-downtime rolling compaction of TF-IDF and cosine index shards completed 8 minutes ahead of schedule. Median query latency improved by 19%.",
+          createdAt: new Date(wave10Now.getTime() - 2 * 24 * 60 * 60 * 1000),
+          resolvedAt: new Date(wave10Now.getTime() - 2 * 24 * 60 * 60 * 1000 + 22 * 60 * 1000),
+        },
+        {
+          workspaceId: primaryWs.id,
+          title: "Elevated Webhook Ingestion Queue Latency",
+          severity: "MINOR",
+          status: "RESOLVED",
+          component: "Live Webhook Receiver",
+          message: "A burst of 48,000 HubSpot webhook deliveries temporarily raised p95 ingestion latency to 340ms. Auto-scaling workers cleared the backlog within 6 minutes with zero dropped payloads.",
+          createdAt: new Date(wave10Now.getTime() - 6 * 24 * 60 * 60 * 1000),
+          resolvedAt: new Date(wave10Now.getTime() - 6 * 24 * 60 * 60 * 1000 + 11 * 60 * 1000),
+        },
+        {
+          workspaceId: primaryWs.id,
+          title: "Prompt A/B Benchmark Arena Cold-Start Spike",
+          severity: "MINOR",
+          status: "RESOLVED",
+          component: "AI Prompt Studio",
+          message: "Warm-pool workers for zifon-ultra-4 were expanded from 8 to 16 replicas, restoring sub-180ms p50 benchmark execution times.",
+          createdAt: new Date(wave10Now.getTime() - 12 * 24 * 60 * 60 * 1000),
+          resolvedAt: new Date(wave10Now.getTime() - 12 * 24 * 60 * 60 * 1000 + 14 * 60 * 1000),
+        },
+      ],
+    });
+  }
+
   console.log("Zifon seed completed successfully!");
 }
 
