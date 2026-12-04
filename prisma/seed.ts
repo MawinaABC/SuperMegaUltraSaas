@@ -2,6 +2,7 @@ import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { chunkDocument, computeTermFrequency, tokenize } from "../src/lib/rag-engine";
+import { encryptSecretValue } from "../src/lib/vault-crypto";
 
 const prisma = new PrismaClient();
 
@@ -1633,6 +1634,151 @@ Incoming Webhooks: Each workspace provisions unique live endpoints (/api/webhook
           latencyMs: 980,
           lastError: "HTTP 502 Bad Gateway — TLS upstream reset",
           createdAt: new Date(ts4 * 1000),
+        },
+      ],
+    });
+  }
+
+  // 21. Seed Wave 12 AES-256-GCM Encrypted Secrets Vault & Custom SLA Alert Rules (idempotent)
+  const wave12Now = new Date();
+  const existingSecrets = await prisma.vaultSecret.count({
+    where: { workspaceId: primaryWs.id },
+  });
+  if (existingSecrets === 0) {
+    const rawSecrets = [
+      {
+        keyName: "OPENAI_ENTERPRISE_KEY",
+        environment: "PRODUCTION",
+        description: "Primary enterprise LLM inference key used by workflow AI nodes",
+        plaintext: "sk-proj-zifon-prod-92f8a1c4d7e60b31f52a",
+      },
+      {
+        keyName: "STRIPE_WEBHOOK_SECRET",
+        environment: "PRODUCTION",
+        description: "HMAC signing secret for verifying live Stripe billing webhooks",
+        plaintext: "whsec_live_zifon_84d2c19a7e0b3f65",
+      },
+      {
+        keyName: "SLACK_OPS_BOT_TOKEN",
+        environment: "PRODUCTION",
+        description: "OAuth bot token posting real-time alerts to #enterprise-deals and #sre-ops",
+        plaintext: "xoxb-78249102-zifon-ops-token-948a",
+      },
+      {
+        keyName: "HUBSPOT_PRIVATE_APP_TOKEN",
+        environment: "STAGING",
+        description: "Staging CRM sync credentials for lead enrichment sandboxes",
+        plaintext: "pat-na1-zifon-stage-3c9f12e8b7a4",
+      },
+      {
+        keyName: "DATADOG_OTLP_API_KEY",
+        environment: "PRODUCTION",
+        description: "OpenTelemetry trace & NDJSON log forwarding credential",
+        plaintext: "dd_api_zifon_otlp_41e9c2b87d63a1",
+      },
+    ];
+
+    await prisma.vaultSecret.createMany({
+      data: rawSecrets.map((s, idx) => {
+        const enc = encryptSecretValue(s.plaintext);
+        return {
+          workspaceId: primaryWs.id,
+          keyName: s.keyName,
+          environment: s.environment,
+          description: s.description,
+          ciphertextB64: enc.ciphertextB64,
+          ivB64: enc.ivB64,
+          authTagB64: enc.authTagB64,
+          maskedPreview: enc.maskedPreview,
+          version: 1,
+          lastRotatedAt: new Date(wave12Now.getTime() - (idx + 1) * 3 * 24 * 60 * 60 * 1000),
+        };
+      }),
+    });
+  }
+
+  const existingAlertRules = await prisma.alertRule.count({
+    where: { workspaceId: primaryWs.id },
+  });
+  if (existingAlertRules === 0) {
+    const r1 = await prisma.alertRule.create({
+      data: {
+        workspaceId: primaryWs.id,
+        name: "Monthly AI FinOps Burn Guard",
+        metricKey: "finops_spend_usd",
+        operator: "GT",
+        threshold: 2000,
+        channel: "SLACK",
+        target: "#finops-alerts",
+        cooldownMinutes: 60,
+        enabled: true,
+        triggerCount: 1,
+        lastTriggeredAt: new Date(wave12Now.getTime() - 26 * 60 * 60 * 1000),
+      },
+    });
+    const r2 = await prisma.alertRule.create({
+      data: {
+        workspaceId: primaryWs.id,
+        name: "Outbound Webhook DLQ Spike Escalation",
+        metricKey: "dlq_failed_count",
+        operator: "GTE",
+        threshold: 1,
+        channel: "PAGERDUTY",
+        target: "pd-sre-oncall-primary",
+        cooldownMinutes: 15,
+        enabled: true,
+        triggerCount: 2,
+        lastTriggeredAt: new Date(wave12Now.getTime() - 4 * 60 * 60 * 1000),
+      },
+    });
+    await prisma.alertRule.createMany({
+      data: [
+        {
+          workspaceId: primaryWs.id,
+          name: "Workflow P95 Latency SLA Guard",
+          metricKey: "workflow_p95_ms",
+          operator: "GT",
+          threshold: 450,
+          channel: "SLACK",
+          target: "#sre-latency",
+          cooldownMinutes: 30,
+          enabled: true,
+        },
+        {
+          workspaceId: primaryWs.id,
+          name: "AI Eval Regression Promotion Gate",
+          metricKey: "eval_pass_rate_pct",
+          operator: "LT",
+          threshold: 85,
+          channel: "EMAIL",
+          target: "ai-platform@zifon.ai",
+          cooldownMinutes: 45,
+          enabled: true,
+        },
+      ],
+    });
+
+    await prisma.alertEvent.createMany({
+      data: [
+        {
+          ruleId: r2.id,
+          workspaceId: primaryWs.id,
+          observedValue: 2,
+          threshold: 1,
+          status: "FIRED",
+          channel: "PAGERDUTY",
+          message: "SLA threshold breached: 2 GTE 1 -> routed to PAGERDUTY (pd-sre-oncall-primary)",
+          createdAt: new Date(wave12Now.getTime() - 4 * 60 * 60 * 1000),
+        },
+        {
+          ruleId: r1.id,
+          workspaceId: primaryWs.id,
+          observedValue: 2140,
+          threshold: 2000,
+          status: "RESOLVED",
+          channel: "SLACK",
+          message: "FinOps Eco-Turbo optimization brought projected spend back under $2,000 cap",
+          createdAt: new Date(wave12Now.getTime() - 26 * 60 * 60 * 1000),
         },
       ],
     });

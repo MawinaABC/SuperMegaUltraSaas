@@ -46,6 +46,7 @@ export function CommandPalette({
   const items: CommandItem[] = [
     { id: "nav-dash", label: "Go to Command Center Dashboard", group: "Navigate", icon: LayoutGrid, action: () => router.push("/app") },
     { id: "nav-wf", label: "Open Visual AI Workflow Hub", group: "Navigate", icon: Workflow, action: () => router.push("/app/workflows") },
+    { id: "nav-bp", label: "Open 1-Click Solution Blueprints Marketplace", group: "Navigate", icon: Sparkles, action: () => router.push("/app/marketplace") },
     { id: "nav-an", label: "Open Predictive Analytics Studio", group: "Navigate", icon: BarChart3, action: () => router.push("/app/analytics") },
     { id: "nav-ai", label: "Ask Natural Language AI Copilot", group: "Navigate", icon: Bot, action: () => router.push("/app/assistant") },
     { id: "nav-agents", label: "Open Autonomous AI Agents Mission Control", group: "Navigate", icon: Sparkles, action: () => router.push("/app/agents") },
@@ -59,6 +60,8 @@ export function CommandPalette({
     { id: "nav-finops", label: "Open AI FinOps & Token Cost Observatory", group: "Navigate", icon: CreditCard, action: () => router.push("/app/finops") },
     { id: "nav-status", label: "Open Live Status & Incident Manager", group: "Navigate", icon: ShieldCheck, action: () => router.push("/app/status") },
     { id: "nav-logs", label: "Open Unified Live Log Explorer", group: "Navigate", icon: FileText, action: () => router.push("/app/logs") },
+    { id: "nav-alerts", label: "Open Custom SLA & Alert Routing Rules", group: "Navigate", icon: ShieldCheck, action: () => router.push("/app/alerts") },
+    { id: "nav-vault", label: "Open AES-256-GCM Secrets Vault", group: "Navigate", icon: ShieldCheck, action: () => router.push("/app/vault") },
     { id: "nav-rep", label: "Executive Reports & Exports", group: "Navigate", icon: FileText, action: () => router.push("/app/reports") },
     { id: "nav-sec", label: "Security, API Keys & Audit Logs", group: "Navigate", icon: ShieldCheck, action: () => router.push("/app/security") },
     { id: "nav-bill", label: "Billing, Usage & Plan Upgrades", group: "Navigate", icon: CreditCard, action: () => router.push("/app/billing") },

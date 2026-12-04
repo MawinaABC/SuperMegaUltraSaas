@@ -499,19 +499,19 @@ export function IntegrationsClient() {
               <table className="w-full text-left text-xs">
                 <thead className="border-b border-slate-200 dark:border-white/10 text-[10px] uppercase text-slate-400">
                   <tr>
-                    <th className="py-2.5 px-3 whitespace-nowrap">Status</th>
-                    <th className="py-2.5 px-3 whitespace-nowrap">Event</th>
-                    <th className="py-2.5 px-3">Target & X-Zifon-Signature</th>
-                    <th className="py-2.5 px-3 whitespace-nowrap text-center">Attempts</th>
-                    <th className="py-2.5 px-3 whitespace-nowrap text-right">Action</th>
+                    <th className="py-2.5 px-2 whitespace-nowrap">Status</th>
+                    <th className="py-2.5 px-2 whitespace-nowrap">Event</th>
+                    <th className="py-2.5 px-2">Target & Signature</th>
+                    <th className="py-2.5 px-2 whitespace-nowrap text-center">Tries</th>
+                    <th className="py-2.5 px-2 whitespace-nowrap text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-white/[0.05]">
                   {outboundDeliveries.map((d) => (
                     <tr key={d.id}>
-                      <td className="py-3 px-3 whitespace-nowrap">
+                      <td className="py-3 px-2 whitespace-nowrap">
                         <span
-                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
                             d.status === "FAILED_DLQ"
                               ? "bg-rose-500/15 text-rose-500"
                               : d.status === "RETRIED_OK"
@@ -522,10 +522,10 @@ export function IntegrationsClient() {
                           {d.status} ({d.httpStatus})
                         </span>
                       </td>
-                      <td className="py-3 px-3 font-mono font-semibold whitespace-nowrap">
+                      <td className="py-3 px-2 font-mono font-semibold whitespace-nowrap">
                         {d.eventType}
                       </td>
-                      <td className="py-3 px-3 max-w-[300px]">
+                      <td className="py-3 px-2 max-w-[175px] xl:max-w-[250px]">
                         <div className="truncate font-medium">{d.targetUrl}</div>
                         <div className="truncate font-mono text-[10px] text-slate-400 mt-0.5">
                           X-Zifon-Signature: {d.signatureHeader}
@@ -536,10 +536,10 @@ export function IntegrationsClient() {
                           </div>
                         )}
                       </td>
-                      <td className="py-3 px-3 text-center font-mono whitespace-nowrap">
+                      <td className="py-3 px-2 text-center font-mono whitespace-nowrap">
                         #{d.attemptCount} · {d.latencyMs}ms
                       </td>
-                      <td className="py-3 px-3 text-right whitespace-nowrap">
+                      <td className="py-3 px-2 text-right whitespace-nowrap">
                         {d.status === "FAILED_DLQ" ? (
                           <button
                             type="button"

@@ -37,6 +37,9 @@ import {
   Radio,
   FlaskConical,
   ScrollText,
+  Store,
+  BellRing,
+  KeyRound,
 } from "lucide-react";
 import { ZifonLogo } from "@/components/brand/ZifonLogo";
 import { CommandPalette } from "./CommandPalette";
@@ -73,6 +76,7 @@ const NAV_GROUPS = [
     items: [
       { href: "/app", label: "Dashboard", icon: LayoutGrid, exact: true },
       { href: "/app/workflows", label: "Workflows", icon: Workflow },
+      { href: "/app/marketplace", label: "Blueprints Hub", icon: Store },
       { href: "/app/analytics", label: "Analytics", icon: BarChart3 },
       { href: "/app/assistant", label: "AI Copilot", icon: Bot },
       { href: "/app/agents", label: "AI Agents", icon: Cpu },
@@ -91,6 +95,8 @@ const NAV_GROUPS = [
       { href: "/app/finops", label: "AI FinOps", icon: DollarSign },
       { href: "/app/status", label: "Status & Incidents", icon: Radio },
       { href: "/app/logs", label: "Log Explorer", icon: ScrollText },
+      { href: "/app/alerts", label: "SLA Alerts", icon: BellRing },
+      { href: "/app/vault", label: "Secrets Vault", icon: KeyRound },
       { href: "/app/reports", label: "Reports", icon: FileText },
       { href: "/app/security", label: "Security & API", icon: ShieldCheck },
     ],

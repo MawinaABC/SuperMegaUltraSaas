@@ -63,9 +63,13 @@ model Workspace {
   tokenUsageRecords  TokenUsageRecord[]
   ssoConfig          SsoConfig?
   statusIncidents    StatusIncident[]
-  evalDatasets       EvalDataset[]
-  evalRuns           EvalRun[]
-  outboundDeliveries OutboundWebhookDelivery[]
+  evalDatasets        EvalDataset[]
+  evalRuns            EvalRun[]
+  outboundDeliveries  OutboundWebhookDelivery[]
+  vaultSecrets        VaultSecret[]
+  alertRules          AlertRule[]
+  alertEvents         AlertEvent[]
+  installedBlueprints InstalledBlueprint[]
 }
 
 model WorkspaceMember {
@@ -690,4 +694,78 @@ model OutboundWebhookDelivery {
   workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@index([workspaceId, createdAt])
+}
+
+model VaultSecret {
+  id            String    @id @default(cuid())
+  workspaceId   String
+  keyName       String
+  environment   String    @default("PRODUCTION") // PRODUCTION | STAGING | DEVELOPMENT
+  description   String    @default("")
+  ciphertextB64 String
+  ivB64         String
+  authTagB64    String
+  maskedPreview String
+  version       Int       @default(1)
+  lastRotatedAt DateTime  @default(now())
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  workspace     Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, keyName, environment])
+  @@index([workspaceId])
+}
+
+model AlertRule {
+  id              String       @id @default(cuid())
+  workspaceId     String
+  name            String
+  metricKey       String       // finops_spend_usd | dlq_failed_count | workflow_p95_ms | guardrail_blocks_24h | eval_pass_rate_pct | open_anomalies_count
+  operator        String       @default("GT") // GT | GTE | LT | LTE
+  threshold       Float
+  channel         String       @default("SLACK") // SLACK | PAGERDUTY | EMAIL | WEBHOOK
+  target          String
+  cooldownMinutes Int          @default(30)
+  enabled         Boolean      @default(true)
+  lastTriggeredAt DateTime?
+  triggerCount    Int          @default(0)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  workspace       Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  events          AlertEvent[]
+
+  @@index([workspaceId])
+}
+
+model AlertEvent {
+  id            String    @id @default(cuid())
+  ruleId        String
+  workspaceId   String
+  observedValue Float
+  threshold     Float
+  status        String    @default("FIRED") // FIRED | SUPPRESSED_COOLDOWN | RESOLVED
+  channel       String
+  message       String
+  createdAt     DateTime  @default(now())
+  rule          AlertRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  workspace     Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+  @@index([ruleId])
+}
+
+model InstalledBlueprint {
+  id            String    @id @default(cuid())
+  workspaceId   String
+  blueprintSlug String
+  name          String
+  workflowId    String?
+  promptId      String?
+  evalDatasetId String?
+  flagKey       String?
+  installedAt   DateTime  @default(now())
+  workspace     Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, blueprintSlug])
+  @@index([workspaceId])
 }

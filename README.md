@@ -12,6 +12,7 @@
 | **Auth & Multi-Tenancy** | `/login`, `/signup`, `/onboarding` | Real bcrypt + HS256 HttpOnly JWT sessions, 1-click Enterprise Demo Workspace login, multi-workspace switcher, and guided 3-step onboarding. |
 | **Command Center Dashboard** | `/app` | Live KPI aggregations, `7D / 30D / 90D` Recharts telemetry with CSV export, customizable presets (`Executive` / `SRE Ops` / `RevOps`), **Real-Time SSE Event Bus** (`SSE Live`), Public Live Share Links (`/share/[token]`), Live Traffic Simulator, `Cmd+K` Command Palette, and `?` Keyboard Shortcuts. |
 | **Visual AI Workflow Studio** | `/app/workflows`, `/app/workflows/[id]` | Drag-and-drop `@xyflow/react` node graph editor (15 Trigger, AI, RAG, Logic & Action nodes), Natural-Language-to-DAG synthesizer, 6 one-click templates, topological DAG execution engine, **Execution Latency Flamegraph**, **Chaos & Load Stress Lab (P50/P95/P99 histograms)**, **Version Snapshots + Visual Structural Diff + 1-Click Rollback**, and **GitOps JSON Import/Export**. |
+| **1-Click Solution Blueprints** | `/app/marketplace` | Curated catalog of 6 production multi-module AI bundles that atomically deploy a **Workflow + Prompt Template + Golden Eval Dataset + Feature Flag** in 1 click. |
 | **Autonomous AI Agents (HITL)** | `/app/agents` | Deploy multi-step autonomous agents (`RevOps Deal Closer`, `SRE Guardian`, `CFO Intelligence`, `SOC 2 Auditor`) with 4-step live reasoning traces and **Human-in-the-Loop (Approve & Execute / Reject)** governance. |
 | **Knowledge Base & RAG Studio** | `/app/knowledge` | Zero-dependency TF-IDF + Cosine Similarity semantic chunking & retrieval engine powering grounded citations inside AI Copilot & Workflow RAG nodes. |
 | **AI Prompt Studio & Benchmarker** | `/app/prompts` | Versioned system/user prompt IDE with live `{{variable}}` extraction and a side-by-side **A/B Model Benchmark Arena**. |
@@ -24,6 +25,8 @@
 | **AI FinOps Observatory** | `/app/finops` | 30-day LLM token & USD cost attribution by model and surface, semantic cache savings tracker, monthly budget cap guards, and a **1-Click AI Cost Optimizer**. |
 | **Live Status & Incidents** | `/app/status`, `/share/[token]` | Incident and maintenance window manager wired live into public executive status pages with dynamic operational status pills and real-time timelines. |
 | **Unified Live Log Explorer** | `/app/logs` | Full-text and facet search across Workflow Runs, Guardrails, Webhooks, FinOps LLM traces, and Audit Logs with inline Distributed Trace JSON inspection and NDJSON export. |
+| **Custom SLA & Alert Routing** | `/app/alerts` | Real-time threshold & cooldown alert engine evaluating live FinOps burn, DLQ spikes, latency SLAs, and eval gates with Slack, PagerDuty, Email & Webhook routing. |
+| **AES-256-GCM Secrets Vault** | `/app/vault` | Authenticated AES-256-GCM encryption at rest with per-secret 96-bit IV + 128-bit auth tags, `PRODUCTION/STAGING/DEVELOPMENT` scopes, audited Reveal, and 1-click rotation. |
 | **Integrations, Webhooks & DLQ** | `/app/integrations`, `/api/webhooks/[token]` | 18+ enterprise connectors, live incoming webhooks triggering workflows, plus **Outbound HMAC-SHA256 Signed Webhooks** with **Dead-Letter Queue (DLQ) 1-Click Replay**. |
 | **Zero-Trust Security & OpenAPI** | `/app/security`, `/docs`, `/api/openapi.json` | Reveal-once `zfn_live_*` scoped SHA-256 API keys, **RFC-6238 TOTP 2FA**, **SAML 2.0 Enterprise SSO + SP Metadata XML**, machine-readable **OpenAPI 3.1 Spec**, interactive Try-It Live docs playground, and immutable Audit Log. |
 | **Reports, Team & Billing** | `/app/reports`, `/app/team`, `/app/billing`, `/app/settings` | Live executive report snapshots (JSON & Print/PDF), RBAC team invites & role management, plan upgrades with usage meters & printable invoice receipts, and Light/Dark theme persistence. |
@@ -39,7 +42,7 @@ flowchart LR
   Next --> Engine["Topological DAG Workflow Engine"]
   Next --> Forecast["OLS 95% CI Forecasting Engine"]
   Next --> Copilot["Workspace Tool-Calling AI Copilot"]
-  Engine --> Prisma["Prisma 6 ORM (41 Models)"]
+  Engine --> Prisma["Prisma 6 ORM (45 Models)"]
   Forecast --> Prisma
   Copilot --> Prisma
   Prisma --> DB[("SQLite / PostgreSQL")]

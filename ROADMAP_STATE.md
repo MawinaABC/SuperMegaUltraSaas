@@ -45,7 +45,13 @@
   - [x] Outbound HMAC-SHA256 Signed Webhooks & Dead-Letter Queue (DLQ) Replay (`/app/integrations` `Outbound & DLQ` tab, `src/lib/webhook-signer.ts`, Stripe-compatible `t=...,v1=<hmac>` signatures, exponential backoff, 1-click DLQ Replay)
   - [x] Wave 10 QA visual polish (3-column horizontal Workflow Studio at 1280px, spacious `/app/status` Incident select layout)
   - [x] 60 passing Vitest tests across 18 suites + 119 verified routes + 6/6 live Chromium E2E QA PASS (0 console errors)
-- [ ] **Wave 12+ (Next 100x Upgrade Loop)**: Ready for Checkpoint 7 architecture review!
+- [x] **Wave 12 (100x Upgrade Batch 6)**:
+  - [x] AES-256-GCM Secrets & Environment Vault (`/app/vault`, `src/lib/vault-crypto.ts`, per-secret 96-bit IV + 128-bit GCM auth tag, `PRODUCTION/STAGING/DEVELOPMENT` scopes, audited Reveal, 1-click Rotate, `{{secrets.KEY}}` references)
+  - [x] 1-Click AI Solution Blueprints Marketplace (`/app/marketplace`, `src/lib/blueprints-catalog.ts`, 6 end-to-end solution bundles deploying Workflow + Prompt + Golden Eval Set + Feature Flag atomically inside `prisma.$transaction`)
+  - [x] Custom SLA & Alert Routing Rules Engine (`/app/alerts`, `src/lib/alert-rules.ts`, live 6-signal DB telemetry strip, `GT/GTE/LT/LTE` comparators, cooldown suppression, Slack/PagerDuty/Email/Webhook routing, Evaluate All & Test Fire)
+  - [x] Wave 11 QA micro-polish (`Outbound & DLQ` Action column completely visible at 1280px with zero horizontal clipping)
+  - [x] 75 passing Vitest tests across 21 suites + 129 verified routes + 5/5 live Chromium E2E QA PASS (0 console errors)
+- [ ] **Wave 13+ (Next 100x Upgrade Loop)**: Ready for Checkpoint 8 architecture review!
 
 ## Last Verified Commits & Status
 - Initialized: 2026-12-04T13:32:30+05:00
