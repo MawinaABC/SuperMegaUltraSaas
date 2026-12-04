@@ -51,6 +51,9 @@ model Workspace {
   promptTemplates  PromptTemplate[]
   promptBenchmarks PromptBenchmark[]
   shareLinks       ShareLink[]
+  knowledgeDocs    KnowledgeDoc[]
+  aiAgents         AiAgent[]
+  agentMissions    AgentMission[]
 }
 
 model WorkspaceMember {
@@ -428,4 +431,75 @@ model ShareLink {
   workspace     Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@index([workspaceId])
+}
+
+model KnowledgeDoc {
+  id          String           @id @default(cuid())
+  workspaceId String
+  title       String
+  category    String           @default("Policy")
+  content     String
+  chunkCount  Int              @default(1)
+  tokenCount  Int              @default(0)
+  status      String           @default("INDEXED")
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  workspace   Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  chunks      KnowledgeChunk[]
+
+  @@index([workspaceId])
+}
+
+model KnowledgeChunk {
+  id          String       @id @default(cuid())
+  docId       String
+  workspaceId String
+  chunkIndex  Int
+  content     String
+  tokensJson  String
+  createdAt   DateTime     @default(now())
+  doc         KnowledgeDoc @relation(fields: [docId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@index([docId])
+}
+
+model AiAgent {
+  id                String         @id @default(cuid())
+  workspaceId       String
+  name              String
+  role              String
+  description       String
+  model             String         @default("zifon-reasoner-pro")
+  autonomyLevel     String         @default("SUPERVISED_HITL") // AUTONOMOUS | SUPERVISED_HITL
+  status            String         @default("IDLE") // IDLE | RUNNING | PAUSED
+  missionsCompleted Int            @default(0)
+  successRate       Float          @default(98.8)
+  toolsJson         String         @default("[]")
+  lastActiveAt      DateTime?
+  createdAt         DateTime       @default(now())
+  workspace         Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  missions          AgentMission[]
+
+  @@index([workspaceId])
+}
+
+model AgentMission {
+  id                 String    @id @default(cuid())
+  agentId            String
+  workspaceId        String
+  goal               String
+  status             String    @default("COMPLETED") // COMPLETED | AWAITING_APPROVAL | APPROVED | REJECTED
+  stepsJson          String    @default("[]")
+  proposedActionJson String?
+  resultSummary      String
+  tokensUsed         Int       @default(0)
+  durationMs         Int       @default(0)
+  createdAt          DateTime  @default(now())
+  completedAt        DateTime?
+  agent              AiAgent   @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  workspace          Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+  @@index([agentId])
 }

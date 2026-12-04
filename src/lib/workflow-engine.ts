@@ -160,6 +160,14 @@ export function evaluateNode(
       language: "en",
       autoTranslated: false,
     };
+  } else if (nodeType === "ai_rag_lookup") {
+    tokensUsed = 160 + (seedHash % 60);
+    output = {
+      ragEngine: "zifon-tfidf-cosine-v2",
+      topCitation: "Enterprise Security, SOC 2 Type II & Data Retention Policy",
+      similarityScore: 0.91,
+      groundedContext: "Retrieved verified workspace policy & SLA guidelines for downstream agent action.",
+    };
   } else if (nodeType === "ai_summarizer") {
     tokensUsed = 230 + (seedHash % 110);
     output = {

@@ -28,6 +28,9 @@ import {
   Check,
   AlertTriangle,
   Sparkles,
+  Cpu,
+  BookOpen,
+  Keyboard,
 } from "lucide-react";
 import { ZifonLogo } from "@/components/brand/ZifonLogo";
 import { CommandPalette } from "./CommandPalette";
@@ -66,6 +69,8 @@ const NAV_GROUPS = [
       { href: "/app/workflows", label: "Workflows", icon: Workflow },
       { href: "/app/analytics", label: "Analytics", icon: BarChart3 },
       { href: "/app/assistant", label: "AI Copilot", icon: Bot },
+      { href: "/app/agents", label: "AI Agents", icon: Cpu },
+      { href: "/app/knowledge", label: "Knowledge RAG", icon: BookOpen },
       { href: "/app/prompts", label: "Prompt Studio", icon: Sparkles },
       { href: "/app/leads", label: "Leads CRM", icon: Users },
     ],
@@ -101,6 +106,7 @@ export function AppShell({
     workspace.theme === "DARK" ? "DARK" : "LIGHT"
   );
   const [cmdOpen, setCmdOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [wsOpen, setWsOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -114,10 +120,17 @@ export function AppShell({
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setCmdOpen((v) => !v);
+      } else if (
+        e.key === "?" &&
+        !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)
+      ) {
+        e.preventDefault();
+        setShortcutsOpen((v) => !v);
       } else if (e.key === "Escape") {
         setMobileNavOpen(false);
         setWsOpen(false);
         setNotifOpen(false);
+        setShortcutsOpen(false);
       }
     }
     window.addEventListener("keydown", onKeyDown);
@@ -381,6 +394,15 @@ export function AppShell({
                 Site <ExternalLink className="h-3 w-3" />
               </Link>
 
+              <button
+                type="button"
+                onClick={() => setShortcutsOpen(true)}
+                title="Keyboard shortcuts (?)"
+                className="hidden sm:flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.04] text-slate-600 dark:text-slate-200 hover:border-[#635bff]/50 cursor-pointer"
+              >
+                <Keyboard className="h-4 w-4" />
+              </button>
+
               {/* Theme Toggle */}
               <button
                 type="button"
@@ -484,6 +506,46 @@ export function AppShell({
           theme={theme}
           onToggleTheme={toggleTheme}
         />
+
+        {/* Keyboard Shortcuts Cheatsheet Modal */}
+        {shortcutsOpen && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xs p-4"
+            onClick={() => setShortcutsOpen(false)}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#0d0f20] p-6 shadow-2xl space-y-4"
+            >
+              <div className="flex items-center justify-between">
+                <h2 className="text-base font-bold flex items-center gap-2">
+                  <Keyboard className="h-4 w-4 text-[#635bff]" /> Keyboard Shortcuts
+                </h2>
+                <button type="button" onClick={() => setShortcutsOpen(false)} className="cursor-pointer">
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="space-y-2 text-xs">
+                {[
+                  { keys: "⌘ K / Ctrl K", desc: "Open Global Command Palette" },
+                  { keys: "?", desc: "Toggle Keyboard Shortcuts Cheatsheet" },
+                  { keys: "Esc", desc: "Close open modals, drawers, or popovers" },
+                  { keys: "↑ / ↓ / Enter", desc: "Navigate and run actions in Command Palette" },
+                ].map((s) => (
+                  <div
+                    key={s.keys}
+                    className="flex items-center justify-between rounded-xl border border-slate-100 dark:border-white/[0.07] px-3.5 py-2.5"
+                  >
+                    <span className="text-slate-600 dark:text-slate-300">{s.desc}</span>
+                    <kbd className="rounded-lg bg-slate-100 dark:bg-white/10 px-2 py-1 font-mono text-[10px] font-bold">
+                      {s.keys}
+                    </kbd>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Create Workspace Modal */}
         {createWsOpen && (

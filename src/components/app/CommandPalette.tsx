@@ -48,6 +48,8 @@ export function CommandPalette({
     { id: "nav-wf", label: "Open Visual AI Workflow Hub", group: "Navigate", icon: Workflow, action: () => router.push("/app/workflows") },
     { id: "nav-an", label: "Open Predictive Analytics Studio", group: "Navigate", icon: BarChart3, action: () => router.push("/app/analytics") },
     { id: "nav-ai", label: "Ask Natural Language AI Copilot", group: "Navigate", icon: Bot, action: () => router.push("/app/assistant") },
+    { id: "nav-agents", label: "Open Autonomous AI Agents Mission Control", group: "Navigate", icon: Sparkles, action: () => router.push("/app/agents") },
+    { id: "nav-rag", label: "Open Knowledge Base & RAG Semantic Search", group: "Navigate", icon: FileText, action: () => router.push("/app/knowledge") },
     { id: "nav-prompts", label: "Open AI Prompt Studio & A/B Benchmarker", group: "Navigate", icon: Sparkles, action: () => router.push("/app/prompts") },
     { id: "nav-leads", label: "Open AI Lead & Operations CRM", group: "Navigate", icon: Users, action: () => router.push("/app/leads") },
     { id: "nav-int", label: "Manage Integrations & Live Webhooks", group: "Navigate", icon: Plug, action: () => router.push("/app/integrations") },

@@ -39,7 +39,7 @@ const QUICK_PROMPTS = [
 ];
 
 function renderFormattedText(text: string) {
-  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g);
+  const parts = text.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/g);
   return parts.map((part, idx) => {
     if (part.startsWith("**") && part.endsWith("**")) {
       return (
@@ -57,9 +57,6 @@ function renderFormattedText(text: string) {
           {part.slice(1, -1)}
         </code>
       );
-    }
-    if (part.startsWith("*") && part.endsWith("*")) {
-      return <em key={idx}>{part.slice(1, -1)}</em>;
     }
     return <React.Fragment key={idx}>{part}</React.Fragment>;
   });
@@ -332,6 +329,33 @@ export function AssistantClient() {
                                     ))}
                                   </tbody>
                                 </table>
+                              </div>
+                            );
+                          }
+                          if (w.type === "knowledge_citations" && w.citations) {
+                            return (
+                              <div key={idx} className="space-y-2">
+                                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                  Grounded RAG Knowledge Citations
+                                </div>
+                                {w.citations.map((c, cIdx) => (
+                                  <div
+                                    key={cIdx}
+                                    className="rounded-xl border border-indigo-500/25 bg-white dark:bg-[#090a16] p-3 text-xs space-y-1"
+                                  >
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span className="font-bold text-[#5b4ce6] dark:text-[#b8b6ff]">
+                                        {c.docTitle}
+                                      </span>
+                                      <span className="shrink-0 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-300">
+                                        {Math.round(c.score * 100)}% match
+                                      </span>
+                                    </div>
+                                    <p className="text-[11px] text-slate-500 dark:text-[#9c9fbe] line-clamp-3">
+                                      {c.snippet}...
+                                    </p>
+                                  </div>
+                                ))}
                               </div>
                             );
                           }

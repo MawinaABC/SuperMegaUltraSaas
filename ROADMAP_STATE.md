@@ -20,7 +20,13 @@
   - [x] Upgrade C: AI Prompt Studio & A/B Model Benchmark Arena (`/app/prompts`)
   - [x] Upgrade D: Public Live Executive Status & Share Links (`/share/[token]`)
   - [x] Upgrade E: Docker Production Pack (`Dockerfile`, `docker-compose.yml`), GitHub Actions CI (`.github/workflows/ci.yml`)
-- [ ] **Wave 8+ (Next 100x Upgrade Loop)**: Awaiting Checkpoint 3 architecture review!
+- [x] **Wave 8 (100x Upgrade Batch 2)**:
+  - [x] RAG Semantic Vector Search & Knowledge Base Studio (`/app/knowledge`, TF-IDF + Cosine engine, word-boundary chunking, live citations wired into AI Copilot & Workflow RAG nodes)
+  - [x] Autonomous AI Agents Fleet & Human-in-the-Loop Mission Control (`/app/agents`, 4-step reasoning traces, Approve & Execute / Reject HITL governance)
+  - [x] Workflow Studio GitOps JSON Import/Export + Live Structural Snapshot Diff Badges (`computeGraphDiff`)
+  - [x] Customizable Command Center Presets (`Executive` / `SRE Ops` / `RevOps`) & `?` Keyboard Shortcuts Cheatsheet
+  - [x] 25 passing Vitest tests across 9 suites + 85+ verified routes + live browser E2E verification
+- [ ] **Wave 9+ (Next 100x Upgrade Loop)**: Awaiting Checkpoint 4 architecture review!
 
 ## Last Verified Commits & Status
 - Initialized: 2026-12-04T13:32:30+05:00

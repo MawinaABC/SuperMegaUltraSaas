@@ -100,6 +100,30 @@ export function DashboardClient({ workspaceName }: { workspaceName: string }) {
   >([]);
   const [newShareTitle, setNewShareTitle] = useState("");
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
+  const [preset, setPreset] = useState<"executive" | "sre" | "revops">("executive");
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("zifon_dashboard_preset");
+      if (saved === "executive" || saved === "sre" || saved === "revops") {
+        setPreset(saved);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  function selectPreset(next: "executive" | "sre" | "revops") {
+    setPreset(next);
+    if (next === "sre") setMetricKey("avgLatencyMs");
+    else if (next === "revops") setMetricKey("revenue");
+    else setMetricKey("incomingOps");
+    try {
+      localStorage.setItem("zifon_dashboard_preset", next);
+    } catch {
+      // ignore
+    }
+  }
 
   const loadData = useCallback(async (selectedDays: number) => {
     setLoading(true);
@@ -300,6 +324,28 @@ export function DashboardClient({ workspaceName }: { workspaceName: string }) {
               {workspaceName}
             </span>
           </p>
+          <div className="mt-2.5 inline-flex items-center rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0c0d1b] p-0.5 text-[11px] font-semibold">
+            {(
+              [
+                { id: "executive", label: "Executive View" },
+                { id: "sre", label: "SRE Ops View" },
+                { id: "revops", label: "RevOps View" },
+              ] as const
+            ).map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => selectPreset(p.id)}
+                className={`whitespace-nowrap rounded-lg px-2.5 py-1 transition cursor-pointer ${
+                  preset === p.id
+                    ? "bg-[#5e54f0] text-white"
+                    : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">

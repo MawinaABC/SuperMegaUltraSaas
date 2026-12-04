@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
+import { chunkDocument, computeTermFrequency, tokenize } from "../src/lib/rag-engine";
 
 const prisma = new PrismaClient();
 
@@ -965,6 +966,187 @@ Inside Zifon Analytics Studio, every revenue, volume, and retention series is au
         },
       });
     }
+  }
+
+  // 17. Seed Wave 8 RAG Knowledge Docs & Autonomous AI Agents (idempotent)
+  const existingDocs = await prisma.knowledgeDoc.count({
+    where: { workspaceId: primaryWs.id },
+  });
+  if (existingDocs === 0) {
+    const docs = [
+      {
+        title: "Enterprise Security, SOC 2 Type II & Data Retention Policy",
+        category: "Security & Compliance",
+        content: `Zifon AI enforces strict SOC 2 Type II and GDPR security controls across every multi-tenant workspace. All workspace sessions use signed HS256 HttpOnly JWT cookies with automatic 7-day rotation, and user passwords are salted and hashed with bcrypt (cost 10).
+
+API Keys & Scoped Access: Programmatic integrations authenticate using Bearer zfn_live_* keys. Zifon never stores raw API keys after initial reveal; only SHA-256 digests are persisted alongside granular permission scopes (workflows:read, workflows:run, analytics:read, leads:write).
+
+Data Retention & Audit Trails: Immutable workspace audit logs are retained for 30 days on the Pro Plan and 365 days on the Business Plan. Zero customer payload data is ever used to train external foundation models without explicit enterprise opt-in. Full GDPR deletion and JSON/CSV export requests complete within 24 hours.`,
+      },
+      {
+        title: "Zifon Pricing Tiers, Volume Discounts & Enterprise SLA Guide",
+        category: "Sales & Pricing",
+        content: `Zifon offers three transparent plans designed to scale from seed startups to global enterprises:
+- Starter Plan (Free forever): Includes 2,500 AI credits/month, 1,000 workflow runs, core analytics, and a 7-day Pro Plan trial.
+- Pro Plan ($49/month or $41/month billed yearly — 15% savings): Includes 25,000 AI credits/month, 50,000 workflow runs, Predictive Analytics Studio, 50+ integrations, RBAC, and priority email & chat support.
+- Business Plan ($149/month or $126/month billed yearly): Includes 100,000+ AI credits/month, 250,000 workflow runs, 100+ integrations, 365-day immutable audit logs, dedicated onboarding manager, and a 99.98% contractual uptime SLA with 24/7 response under 15 minutes for P1 incidents.
+
+Volume Discounts: Annual enterprise commitments above 50 seats qualify for custom 20% volume discounts, HIPAA BAA execution, and dedicated VPC deployment options.`,
+      },
+      {
+        title: "SRE Incident Response & P95 Latency Runbook",
+        category: "DevOps Runbook",
+        content: `When Zifon Telemetry detects a P95 latency spike exceeding 400ms or an inbound traffic burst above +35% seasonal baseline on EU-West or US-East clusters, operators follow this 3-step runbook:
+1. Inspect the Anomaly Studio and open the Execution Latency Flamegraph in Workflow Studio to identify the slowest downstream connector or LLM node.
+2. Engage automatic worker pool scaling (+2 replicas) and enable adaptive exponential backoff on rate-limited third-party CRM integrations such as HubSpot or Salesforce.
+3. Verify circuit-breaker recovery (error rate < 0.2% over 5 consecutive minutes), post a concise post-incident summary to #ops-incidents on Slack, and transition the anomaly status to RESOLVED.`,
+      },
+      {
+        title: "AI Workflow Automation & Webhook Architecture Guide",
+        category: "Architecture",
+        content: `Zifon executes visual React Flow workflow graphs using Kahn's topological DAG sorting algorithm. Every trigger node (Webhook, Cron Schedule, Inbound Lead, Metric Threshold) feeds structured JSON context downstream through AI Intelligence nodes (Neural ICP Scorer, Intent Classifier, Sentiment Analyzer, RAG Knowledge Lookup, Executive Summarizer) and conditional If/Else branches.
+
+Incoming Webhooks: Each workspace provisions unique live endpoints (/api/webhooks/:token) that record raw headers, JSON payload, HTTP status, and processing milliseconds, while automatically executing any bound workflow and streaming real-time updates over the Server-Sent Events (SSE) bus.`,
+      },
+    ];
+
+    for (const d of docs) {
+      const pieces = chunkDocument(d.content, 420, 70);
+      const tokenCount = tokenize(d.content).length;
+      const created = await prisma.knowledgeDoc.create({
+        data: {
+          workspaceId: primaryWs.id,
+          title: d.title,
+          category: d.category,
+          content: d.content,
+          chunkCount: pieces.length,
+          tokenCount,
+          status: "INDEXED",
+        },
+      });
+      await prisma.knowledgeChunk.createMany({
+        data: pieces.map((piece, idx) => ({
+          docId: created.id,
+          workspaceId: primaryWs.id,
+          chunkIndex: idx,
+          content: piece,
+          tokensJson: JSON.stringify(computeTermFrequency(piece)),
+        })),
+      });
+    }
+  }
+
+  const existingAgents = await prisma.aiAgent.count({
+    where: { workspaceId: primaryWs.id },
+  });
+  if (existingAgents === 0) {
+    const agent1 = await prisma.aiAgent.create({
+      data: {
+        workspaceId: primaryWs.id,
+        name: "RevOps Deal Closer Agent",
+        role: "Revenue Operations AI",
+        description: "Monitors high-ACV Proposal leads, ranks neural ICP closing propensity, and prepares executive outreach actions for HITL approval.",
+        model: "zifon-reasoner-pro",
+        autonomyLevel: "SUPERVISED_HITL",
+        status: "IDLE",
+        missionsCompleted: 34,
+        successRate: 99.1,
+        toolsJson: JSON.stringify(["crm.query_top_opportunities", "neural.icp_propensity_ranker", "hitl.propose_crm_action"]),
+        lastActiveAt: new Date(Date.now() - 25 * 60 * 1000),
+      },
+    });
+
+    const agent2 = await prisma.aiAgent.create({
+      data: {
+        workspaceId: primaryWs.id,
+        name: "SRE Self-Healing Guardian",
+        role: "Site Reliability AI",
+        description: "Continuously audits open anomalies, P95 latency spikes, and workflow SLAs against your SRE Incident Runbook.",
+        model: "zifon-ops-fast",
+        autonomyLevel: "SUPERVISED_HITL",
+        status: "IDLE",
+        missionsCompleted: 62,
+        successRate: 99.6,
+        toolsJson: JSON.stringify(["telemetry.scan_open_anomalies", "rag.lookup_sre_runbook", "hitl.propose_remediation"]),
+        lastActiveAt: new Date(Date.now() - 12 * 60 * 1000),
+      },
+    });
+
+    await prisma.aiAgent.createMany({
+      data: [
+        {
+          workspaceId: primaryWs.id,
+          name: "Executive CFO Intelligence Agent",
+          role: "Financial Forecasting AI",
+          description: "Runs 30-day OLS revenue projections, tracks automation ROI reclaimed, and compiles board-ready executive reports.",
+          model: "zifon-neural-v4",
+          autonomyLevel: "AUTONOMOUS",
+          status: "IDLE",
+          missionsCompleted: 19,
+          successRate: 100.0,
+          toolsJson: JSON.stringify(["analytics.run_ols_forecast", "reports.compute_roi_brief", "hitl.propose_exec_report"]),
+          lastActiveAt: new Date(Date.now() - 3 * 60 * 60 * 1000),
+        },
+        {
+          workspaceId: primaryWs.id,
+          name: "Security & SOC 2 Auditor Agent",
+          role: "Compliance & Governance AI",
+          description: "Verifies SHA-256 scoped API key hygiene, RBAC member posture, and audit log completeness continuously.",
+          model: "zifon-reasoner-pro",
+          autonomyLevel: "AUTONOMOUS",
+          status: "IDLE",
+          missionsCompleted: 27,
+          successRate: 99.8,
+          toolsJson: JSON.stringify(["security.audit_keys_and_rbac", "rag.lookup_soc2_policy"]),
+          lastActiveAt: new Date(Date.now() - 5 * 60 * 60 * 1000),
+        },
+      ],
+    });
+
+    const topLead = await prisma.lead.findFirst({
+      where: { workspaceId: primaryWs.id, stage: "PROPOSAL" },
+      orderBy: { value: "desc" },
+    });
+
+    await prisma.agentMission.create({
+      data: {
+        agentId: agent1.id,
+        workspaceId: primaryWs.id,
+        goal: "Identify highest-value Proposal account and stage executive closing brief",
+        status: "AWAITING_APPROVAL",
+        stepsJson: JSON.stringify([
+          { step: 1, thought: "Querying active Proposal-stage opportunities sorted by AI ICP score.", tool: "crm.query_top_opportunities", observation: "Found 4 enterprise deals in Proposal totaling $202,000.", durationMs: 39 },
+          { step: 2, thought: "Evaluating buying intent and executive seniority.", tool: "neural.icp_propensity_ranker", observation: `Top match: ${topLead?.company ?? "QuantumPay"} ($${(topLead?.value ?? 72000).toLocaleString()}, Score ${topLead?.aiScore ?? 93}/100).`, durationMs: 88 },
+          { step: 3, thought: "Staging HITL executive follow-up action for account owner approval.", tool: "hitl.propose_crm_action", observation: "Ready for 1-click approval to log closing brief.", durationMs: 47 },
+        ]),
+        proposedActionJson: JSON.stringify({
+          type: "LOG_LEAD_FOLLOWUP",
+          targetId: topLead?.id,
+          title: `Log Executive Closing Brief on ${topLead?.company ?? "QuantumPay"} ($${(topLead?.value ?? 72000).toLocaleString()})`,
+          description: "Attach AI-synthesized SOC 2 compliance & ROI closing package to CRM activity timeline.",
+        }),
+        resultSummary: `Identified ${topLead?.company ?? "QuantumPay"} as highest-propensity Q4 close and staged executive follow-up for HITL approval.`,
+        tokensUsed: 915,
+        durationMs: 312,
+      },
+    });
+
+    await prisma.agentMission.create({
+      data: {
+        agentId: agent2.id,
+        workspaceId: primaryWs.id,
+        goal: "Verify P95 latency stability across EU-West workflows",
+        status: "COMPLETED",
+        stepsJson: JSON.stringify([
+          { step: 1, thought: "Scanning recent latency metrics and open anomaly queue.", tool: "telemetry.scan_open_anomalies", observation: "Median P95 stabilized at 184ms across 5 active workflows.", durationMs: 41 },
+          { step: 2, thought: "Cross-checking SRE Incident Runbook thresholds.", tool: "rag.lookup_sre_runbook", observation: "All active DAG pipelines well within 400ms SLA ceiling.", durationMs: 63 },
+        ]),
+        resultSummary: "Verified all 5 active DAG pipelines operating within nominal P95 latency bounds.",
+        tokensUsed: 640,
+        durationMs: 218,
+        completedAt: new Date(Date.now() - 15 * 60 * 1000),
+      },
+    });
   }
 
   console.log("Zifon seed completed successfully!");

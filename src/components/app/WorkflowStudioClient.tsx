@@ -33,7 +33,10 @@ import {
   Plus,
   RotateCcw,
   History,
+  Download,
+  Upload,
 } from "lucide-react";
+import { computeGraphDiff } from "@/lib/workflow-diff";
 
 interface ZifonNodeData extends Record<string, unknown> {
   label: string;
@@ -109,6 +112,7 @@ const NODE_PALETTE = [
     { label: "Neural ICP Scorer", nodeType: "ai_scorer" },
     { label: "LLM Intent Classifier", nodeType: "ai_classifier" },
     { label: "Sentiment Analyzer", nodeType: "ai_sentiment" },
+    { label: "RAG Knowledge Lookup", nodeType: "ai_rag_lookup" },
     { label: "Executive Summarizer", nodeType: "ai_summarizer" },
   ]},
   { group: "Logic", category: "logic", icon: GitBranch, items: [
@@ -355,6 +359,45 @@ export function WorkflowStudioClient({ workflowId }: { workflowId: string }) {
     setRunning(false);
   }
 
+  function exportWorkflowJson() {
+    const cleanNodes = nodes.map((n) => ({
+      ...n,
+      data: { ...n.data, execState: undefined },
+    }));
+    const blob = new Blob(
+      [JSON.stringify({ name, status, nodes: cleanNodes, edges }, null, 2)],
+      { type: "application/json" }
+    );
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.zifon-workflow.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    notify("Exported GitOps workflow JSON!");
+  }
+
+  function handleImportFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result));
+        if (Array.isArray(parsed.nodes) && Array.isArray(parsed.edges)) {
+          setNodes(parsed.nodes);
+          setEdges(parsed.edges);
+          if (parsed.name) setName(String(parsed.name));
+          notify(`Imported ${parsed.nodes.length} nodes & ${parsed.edges.length} edges!`);
+        }
+      } catch {
+        notify("Invalid workflow JSON file");
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  }
+
   const selectedNode = nodes.find((n) => n.id === selectedNodeId) ?? null;
 
   if (!workflow) {
@@ -392,7 +435,24 @@ export function WorkflowStudioClient({ workflowId }: { workflowId: string }) {
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={exportWorkflowJson}
+            title="Export GitOps JSON"
+            className="inline-flex items-center gap-1 rounded-xl border border-slate-200 dark:border-white/10 px-2.5 py-2 text-xs font-semibold hover:border-[#635bff] cursor-pointer"
+          >
+            <Download className="h-3.5 w-3.5" /> Export
+          </button>
+
+          <label
+            title="Import GitOps JSON"
+            className="inline-flex items-center gap-1 rounded-xl border border-slate-200 dark:border-white/10 px-2.5 py-2 text-xs font-semibold hover:border-[#635bff] cursor-pointer"
+          >
+            <Upload className="h-3.5 w-3.5" /> Import
+            <input type="file" accept=".json" onChange={handleImportFile} className="hidden" />
+          </label>
+
           <select
             value={status}
             onChange={(e) => setStatus(e.target.value)}
@@ -718,6 +778,12 @@ export function WorkflowStudioClient({ workflowId }: { workflowId: string }) {
                   } catch {
                     // ignore
                   }
+                  const diff = computeGraphDiff(
+                    snap.nodesJson,
+                    snap.edgesJson,
+                    JSON.stringify(nodes),
+                    JSON.stringify(edges)
+                  );
                   return (
                     <div
                       key={snap.id}
@@ -733,6 +799,15 @@ export function WorkflowStudioClient({ workflowId }: { workflowId: string }) {
                       </div>
                       <div className="text-[11px] text-slate-500 dark:text-[#9c9fbe]">
                         {snap.label}
+                      </div>
+                      <div
+                        className={`inline-block rounded-md px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                          diff.isIdentical
+                            ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300"
+                            : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                        }`}
+                      >
+                        {diff.summary}
                       </div>
                       <div className="flex items-center justify-between pt-1">
                         <span className="text-[10px] text-slate-400">

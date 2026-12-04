@@ -1,6 +1,7 @@
 import { prisma } from "./prisma";
 import { generateForecast } from "./forecasting";
 import { recordAuditLog } from "./audit";
+import { rankChunks } from "./rag-engine";
 
 export interface CopilotToolCall {
   tool: string;
@@ -9,10 +10,11 @@ export interface CopilotToolCall {
 }
 
 export interface CopilotWidget {
-  type: "kpi_strip" | "leads_table" | "workflow_created";
+  type: "kpi_strip" | "leads_table" | "workflow_created" | "knowledge_citations";
   items?: Array<{ label: string; value: string }>;
   leads?: Array<{ name: string; company: string; value: number; aiScore: number; stage: string }>;
   workflow?: { id: string; name: string; status: string };
+  citations?: Array<{ docTitle: string; category: string; score: number; snippet: string }>;
 }
 
 export interface CopilotResponse {
@@ -201,6 +203,68 @@ export async function runWorkspaceCopilot(params: {
       toolCalls,
       widgets,
     };
+  }
+
+  // Intent 4: RAG Workspace Knowledge Base Lookup (Policy / SOC 2 / SLA / Runbook / Architecture / Pricing)
+  if (
+    lower.startsWith("/docs") ||
+    lower.startsWith("/rag") ||
+    lower.includes("soc 2") ||
+    lower.includes("soc2") ||
+    lower.includes("retention") ||
+    lower.includes("sla") ||
+    lower.includes("runbook") ||
+    lower.includes("policy") ||
+    lower.includes("pricing") ||
+    lower.includes("gdpr") ||
+    lower.includes("architecture") ||
+    lower.includes("discount")
+  ) {
+    const t0 = Date.now();
+    const chunks = await prisma.knowledgeChunk.findMany({
+      where: { workspaceId: params.workspaceId },
+      include: { doc: { select: { title: true, category: true } } },
+    });
+    const hits = rankChunks(
+      q,
+      chunks.map((c) => ({
+        id: c.id,
+        docId: c.docId,
+        docTitle: c.doc.title,
+        category: c.doc.category,
+        content: c.content,
+        tokens: JSON.parse(c.tokensJson || "{}") as Record<string, number>,
+      })),
+      3
+    );
+
+    if (hits.length > 0 && hits[0].score >= 0.1) {
+      toolCalls.push({
+        tool: "search_knowledge_base",
+        status: "completed",
+        durationMs: Math.max(14, Date.now() - t0),
+      });
+
+      widgets.push({
+        type: "knowledge_citations",
+        citations: hits.map((h) => ({
+          docTitle: h.docTitle,
+          category: h.category,
+          score: h.score,
+          snippet: h.content.slice(0, 260),
+        })),
+      });
+
+      const synthesized = hits
+        .map((h, i) => `**[${i + 1}] ${h.docTitle}** (${Math.round(h.score * 100)}% semantic match):\n${h.content}`)
+        .join("\n\n");
+
+      return {
+        content: `I retrieved **${hits.length} grounded passages** from your Workspace Knowledge Base (RAG Index) for *"${q}"*:\n\n${synthesized}`,
+        toolCalls,
+        widgets,
+      };
+    }
   }
 
   // Default / /audit / /anomalies: Comprehensive live workspace health audit
