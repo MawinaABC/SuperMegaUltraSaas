@@ -43,6 +43,9 @@ import {
   Network,
   CalendarClock,
   ClipboardCheck,
+  GitMerge,
+  Gauge,
+  DatabaseBackup,
 } from "lucide-react";
 import { ZifonLogo } from "@/components/brand/ZifonLogo";
 import { CommandPalette } from "./CommandPalette";
@@ -83,6 +86,7 @@ const NAV_GROUPS = [
       { href: "/app/analytics", label: "Analytics", icon: BarChart3 },
       { href: "/app/assistant", label: "AI Copilot", icon: Bot },
       { href: "/app/agents", label: "AI Agents", icon: Cpu },
+      { href: "/app/swarm", label: "Agent Swarm", icon: GitMerge },
       { href: "/app/knowledge", label: "Knowledge RAG", icon: BookOpen },
       { href: "/app/prompts", label: "Prompt Studio", icon: Sparkles },
       { href: "/app/router", label: "Model Router", icon: Network },
@@ -101,8 +105,10 @@ const NAV_GROUPS = [
       { href: "/app/schedules", label: "Cron Schedules", icon: CalendarClock },
       { href: "/app/logs", label: "Log Explorer", icon: ScrollText },
       { href: "/app/alerts", label: "SLA Alerts", icon: BellRing },
+      { href: "/app/ratelimits", label: "Rate Limits", icon: Gauge },
       { href: "/app/vault", label: "Secrets Vault", icon: KeyRound },
       { href: "/app/compliance", label: "Compliance", icon: ClipboardCheck },
+      { href: "/app/governance", label: "Data Governance", icon: DatabaseBackup },
       { href: "/app/reports", label: "Reports", icon: FileText },
       { href: "/app/security", label: "Security & API", icon: ShieldCheck },
     ],

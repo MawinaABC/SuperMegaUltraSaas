@@ -14,6 +14,7 @@
 | **Visual AI Workflow Studio** | `/app/workflows`, `/app/workflows/[id]` | Drag-and-drop `@xyflow/react` node graph editor (15 Trigger, AI, RAG, Logic & Action nodes), Natural-Language-to-DAG synthesizer, 6 one-click templates, topological DAG execution engine, **Execution Latency Flamegraph**, **Chaos & Load Stress Lab (P50/P95/P99 histograms)**, **Version Snapshots + Visual Structural Diff + 1-Click Rollback**, and **GitOps JSON Import/Export**. |
 | **1-Click Solution Blueprints** | `/app/marketplace` | Curated catalog of 6 production multi-module AI bundles that atomically deploy a **Workflow + Prompt Template + Golden Eval Dataset + Feature Flag** in 1 click. |
 | **Autonomous AI Agents (HITL)** | `/app/agents` | Deploy multi-step autonomous agents (`RevOps Deal Closer`, `SRE Guardian`, `CFO Intelligence`, `SOC 2 Auditor`) with 4-step live reasoning traces and **Human-in-the-Loop (Approve & Execute / Reject)** governance. |
+| **Multi-Agent Swarm Studio** | `/app/swarm` | 5-agent collaborative handoff studio (`HIERARCHICAL`, `CONSENSUS`, `SEQUENTIAL`) with live inter-agent message bus transcript, Guardrail PII auditing, and executive brief synthesis. |
 | **Knowledge Base & RAG Studio** | `/app/knowledge` | Zero-dependency TF-IDF + Cosine Similarity semantic chunking & retrieval engine powering grounded citations inside AI Copilot & Workflow RAG nodes. |
 | **AI Prompt Studio & Benchmarker** | `/app/prompts` | Versioned system/user prompt IDE with live `{{variable}}` extraction and a side-by-side **A/B Model Benchmark Arena**. |
 | **AI Model Router Gateway** | `/app/router`, `/api/v1/router/complete` | Weighted, latency-first, cost-first & failover LLM gateway with interactive per-model circuit breakers, automatic fallback, and a live Outage Failover Simulator. |
@@ -28,8 +29,10 @@
 | **Scheduled Cron Jobs Monitor** | `/app/schedules` | Manage 5-field UTC cron pipelines with exact next-5-runs preview timelines, inline cron editing, pause/resume controls, and 1-click live execution. |
 | **Unified Live Log Explorer** | `/app/logs` | Full-text and facet search across Workflow Runs, Guardrails, Webhooks, FinOps LLM traces, and Audit Logs with inline Distributed Trace JSON inspection and NDJSON export. |
 | **Custom SLA & Alert Routing** | `/app/alerts` | Real-time threshold & cooldown alert engine evaluating live FinOps burn, DLQ spikes, latency SLAs, and eval gates with Slack, PagerDuty, Email & Webhook routing. |
+| **API Rate Limits & Quotas** | `/app/ratelimits` | Live Token-Bucket rate limiter wired into Public REST API v1 (`HTTP 429` + `Retry-After`) with an interactive API Burst & Throttling Simulator. |
 | **AES-256-GCM Secrets Vault** | `/app/vault` | Authenticated AES-256-GCM encryption at rest with per-secret 96-bit IV + 128-bit auth tags, `PRODUCTION/STAGING/DEVELOPMENT` scopes, audited Reveal, and 1-click rotation. |
 | **Live Compliance Evidence Center** | `/app/compliance` | Automated live SQLite posture scanner across **SOC 2 Type II**, **ISO 27001**, **GDPR**, and **HIPAA** (12 controls) with Auditor Evidence JSON & PDF export. |
+| **Data Governance & GDPR** | `/app/governance` | Configurable table retention horizons, cryptographic **GDPR Article 17 Right-to-Erasure** with SHA-256 receipts, and portable SHA-256 verified workspace JSON backups. |
 | **Integrations, Webhooks & DLQ** | `/app/integrations`, `/api/webhooks/[token]` | 18+ enterprise connectors, live incoming webhooks triggering workflows, plus **Outbound HMAC-SHA256 Signed Webhooks** with **Dead-Letter Queue (DLQ) 1-Click Replay**. |
 | **Zero-Trust Security & OpenAPI** | `/app/security`, `/docs`, `/api/openapi.json` | Reveal-once `zfn_live_*` scoped SHA-256 API keys, **RFC-6238 TOTP 2FA**, **SAML 2.0 Enterprise SSO + SP Metadata XML**, machine-readable **OpenAPI 3.1 Spec**, interactive Try-It Live docs playground, and immutable Audit Log. |
 | **Reports, Team & Billing** | `/app/reports`, `/app/team`, `/app/billing`, `/app/settings` | Live executive report snapshots (JSON & Print/PDF), RBAC team invites & role management, plan upgrades with usage meters & printable invoice receipts, and Light/Dark theme persistence. |
@@ -45,7 +48,7 @@ flowchart LR
   Next --> Engine["Topological DAG Workflow Engine"]
   Next --> Forecast["OLS 95% CI Forecasting Engine"]
   Next --> Copilot["Workspace Tool-Calling AI Copilot"]
-  Engine --> Prisma["Prisma 6 ORM (46 Models)"]
+  Engine --> Prisma["Prisma 6 ORM (50 Models)"]
   Forecast --> Prisma
   Copilot --> Prisma
   Prisma --> DB[("SQLite / PostgreSQL")]
@@ -79,7 +82,7 @@ Open **http://localhost:3000** — or click **Launch Live Demo** / sign in at **
 ## Testing & Verification
 
 ```bash
-# Run full Vitest automated test suite
+# Run full Vitest automated test suite (105 tests across 27 suites)
 npm run test
 
 # Strict TypeScript verification

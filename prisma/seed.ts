@@ -3,6 +3,8 @@ import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { chunkDocument, computeTermFrequency, tokenize } from "../src/lib/rag-engine";
 import { encryptSecretValue } from "../src/lib/vault-crypto";
+import { executeMultiAgentSwarm } from "../src/lib/swarm-orchestrator";
+import { generateErasureReceiptHash } from "../src/lib/data-governance";
 
 const prisma = new PrismaClient();
 
@@ -1862,6 +1864,119 @@ Incoming Webhooks: Each workspace provisions unique live endpoints (/api/webhook
         data: { scheduleCron: defaultCrons[i % defaultCrons.length] },
       });
     }
+  }
+
+  // 23. Seed Wave 14 Multi-Agent Swarm Run, Data Retention Policy, GDPR Erasure & Rate Limit Policies (idempotent)
+  const wave14Now = new Date();
+  const existingSwarm = await prisma.swarmRun.count({
+    where: { workspaceId: primaryWs.id },
+  });
+  if (existingSwarm === 0) {
+    const initialSwarm = executeMultiAgentSwarm({
+      objective:
+        "Audit Q4 enterprise churn risk, correlate EU-West latency spikes, and synthesize a zero-trust expansion playbook.",
+      topology: "HIERARCHICAL",
+      workspaceContext: {
+        workspaceName: primaryWs.name,
+        workflowsCount: 6,
+        openAnomalies: 2,
+        leadsCount: 16,
+      },
+    });
+    await prisma.swarmRun.create({
+      data: {
+        workspaceId: primaryWs.id,
+        objective:
+          "Audit Q4 enterprise churn risk, correlate EU-West latency spikes, and synthesize a zero-trust expansion playbook.",
+        topology: initialSwarm.topology,
+        status: "COMPLETED",
+        agentsJson: JSON.stringify(initialSwarm.agents),
+        messagesJson: JSON.stringify(initialSwarm.messages),
+        finalDeliverable: initialSwarm.finalDeliverable,
+        totalTokens: initialSwarm.totalTokens,
+        totalDurationMs: initialSwarm.totalDurationMs,
+        consensusScore: initialSwarm.consensusScore,
+        createdAt: new Date(wave14Now.getTime() - 2 * 60 * 60 * 1000),
+      },
+    });
+  }
+
+  await prisma.dataRetentionPolicy.upsert({
+    where: { workspaceId: primaryWs.id },
+    update: {},
+    create: {
+      workspaceId: primaryWs.id,
+      auditLogDays: 365,
+      workflowRunDays: 90,
+      webhookEventDays: 60,
+      guardrailLogDays: 180,
+      autoPurgeEnabled: true,
+    },
+  });
+
+  const existingErasures = await prisma.erasureRequest.count({
+    where: { workspaceId: primaryWs.id },
+  });
+  if (existingErasures === 0) {
+    const tsIso = new Date(wave14Now.getTime() - 3 * 24 * 60 * 60 * 1000).toISOString();
+    await prisma.erasureRequest.create({
+      data: {
+        workspaceId: primaryWs.id,
+        subjectEmail: "former.prospect@eu-bank.de",
+        recordsAnonymized: 1,
+        receiptHash: generateErasureReceiptHash(
+          primaryWs.id,
+          "former.prospect@eu-bank.de",
+          1,
+          tsIso
+        ),
+        executedBy: "demo@zifon.ai",
+        status: "COMPLETED",
+        createdAt: new Date(tsIso),
+      },
+    });
+  }
+
+  const existingRateLimits = await prisma.rateLimitPolicy.count({
+    where: { workspaceId: primaryWs.id },
+  });
+  if (existingRateLimits === 0) {
+    await prisma.rateLimitPolicy.createMany({
+      data: [
+        {
+          workspaceId: primaryWs.id,
+          routePattern: "/api/v1/workflows",
+          requestsPerMinute: 120,
+          burstCapacity: 25,
+          enabled: true,
+          blockedCount: 4,
+        },
+        {
+          workspaceId: primaryWs.id,
+          routePattern: "/api/v1/router/complete",
+          requestsPerMinute: 60,
+          burstCapacity: 15,
+          enabled: true,
+          blockedCount: 11,
+        },
+        {
+          workspaceId: primaryWs.id,
+          routePattern: "/api/v1/flags/evaluate",
+          requestsPerMinute: 600,
+          burstCapacity: 80,
+          enabled: true,
+          blockedCount: 0,
+        },
+        {
+          workspaceId: primaryWs.id,
+          routePattern: "/api/webhooks/*",
+          requestsPerMinute: 240,
+          burstCapacity: 40,
+          enabled: true,
+          blockedCount: 2,
+        },
+      ],
+    });
   }
 
   console.log("Zifon seed completed successfully!");

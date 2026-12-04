@@ -71,6 +71,10 @@ model Workspace {
   alertEvents         AlertEvent[]
   installedBlueprints InstalledBlueprint[]
   modelRoutes         ModelRoute[]
+  swarmRuns           SwarmRun[]
+  dataRetentionPolicy DataRetentionPolicy?
+  erasureRequests     ErasureRequest[]
+  rateLimitPolicies   RateLimitPolicy[]
 }
 
 model WorkspaceMember {
@@ -789,5 +793,64 @@ model ModelRoute {
   workspace     Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@unique([workspaceId, slug])
+  @@index([workspaceId])
+}
+
+model SwarmRun {
+  id               String    @id @default(cuid())
+  workspaceId      String
+  objective        String
+  topology         String    @default("HIERARCHICAL") // HIERARCHICAL | CONSENSUS | SEQUENTIAL
+  status           String    @default("COMPLETED")
+  agentsJson       String    @default("[]")
+  messagesJson     String    @default("[]")
+  finalDeliverable String
+  totalTokens      Int       @default(0)
+  totalDurationMs  Int       @default(0)
+  consensusScore   Int       @default(94)
+  createdAt        DateTime  @default(now())
+  workspace        Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+}
+
+model DataRetentionPolicy {
+  id               String    @id @default(cuid())
+  workspaceId      String    @unique
+  auditLogDays     Int       @default(365)
+  workflowRunDays  Int       @default(90)
+  webhookEventDays Int       @default(60)
+  guardrailLogDays Int       @default(180)
+  autoPurgeEnabled Boolean   @default(true)
+  updatedAt        DateTime  @updatedAt
+  workspace        Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+}
+
+model ErasureRequest {
+  id                String    @id @default(cuid())
+  workspaceId       String
+  subjectEmail      String
+  recordsAnonymized Int       @default(0)
+  receiptHash       String
+  executedBy        String
+  status            String    @default("COMPLETED")
+  createdAt         DateTime  @default(now())
+  workspace         Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+}
+
+model RateLimitPolicy {
+  id                String    @id @default(cuid())
+  workspaceId       String
+  routePattern      String
+  requestsPerMinute Int       @default(120)
+  burstCapacity     Int       @default(30)
+  enabled           Boolean   @default(true)
+  blockedCount      Int       @default(0)
+  updatedAt         DateTime  @updatedAt
+  workspace         Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, routePattern])
   @@index([workspaceId])
 }
