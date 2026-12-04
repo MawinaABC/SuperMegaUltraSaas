@@ -20,13 +20,16 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      - name: Generate Prisma client & sync SQLite
+      - name: Generate Prisma client, sync SQLite & seed demo data
         env:
           DATABASE_URL: "file:./dev.db"
-        run: npx prisma generate && npx prisma db push --skip-generate
+        run: npx prisma generate && npx prisma db push --skip-generate && npx tsx prisma/seed.ts
       - name: TypeScript typecheck
         run: npx tsc --noEmit
       - name: Run Vitest suite
+        env:
+          DATABASE_URL: "file:./dev.db"
+          SESSION_SECRET: "ci-build-test-secret-key"
         run: npm run test
       - name: Build production Next.js bundle
         env:
