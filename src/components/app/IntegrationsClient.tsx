@@ -11,7 +11,23 @@ import {
   Copy,
   Check,
   X,
+  RotateCcw,
+  ShieldCheck,
 } from "lucide-react";
+
+interface OutboundDeliveryItem {
+  id: string;
+  eventType: string;
+  targetUrl: string;
+  signatureHeader: string;
+  payloadJson: string;
+  status: "DELIVERED" | "FAILED_DLQ" | "RETRIED_OK" | string;
+  httpStatus: number;
+  attemptCount: number;
+  latencyMs: number;
+  lastError: string | null;
+  createdAt: string;
+}
 
 interface IntegrationItem {
   id: string;
@@ -46,10 +62,17 @@ interface WebhookEventItem {
 }
 
 export function IntegrationsClient() {
-  const [tab, setTab] = useState<"connectors" | "webhooks">("connectors");
+  const [tab, setTab] = useState<"connectors" | "webhooks" | "outbound">("connectors");
   const [integrations, setIntegrations] = useState<IntegrationItem[]>([]);
   const [endpoints, setEndpoints] = useState<WebhookEndpointItem[]>([]);
   const [events, setEvents] = useState<WebhookEventItem[]>([]);
+  const [outboundDeliveries, setOutboundDeliveries] = useState<OutboundDeliveryItem[]>([]);
+  const [outboundStats, setOutboundStats] = useState({ deliveredCount: 0, dlqCount: 0, retriedCount: 0 });
+  const [outEventType, setOutEventType] = useState("workflow.completed");
+  const [outTargetUrl, setOutTargetUrl] = useState("https://hooks.enterprise-crm.io/v1/zifon");
+  const [simulateDlq, setSimulateDlq] = useState(false);
+  const [dispatchingOut, setDispatchingOut] = useState(false);
+  const [replayingId, setReplayingId] = useState<string | null>(null);
   const [workflows, setWorkflows] = useState<Array<{ id: string; name: string }>>([]);
   const [search, setSearch] = useState("");
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
@@ -60,9 +83,10 @@ export function IntegrationsClient() {
   const [toast, setToast] = useState<string | null>(null);
 
   async function loadAll() {
-    const [intRes, whRes] = await Promise.all([
+    const [intRes, whRes, outRes] = await Promise.all([
       fetch("/api/integrations"),
       fetch("/api/webhooks"),
+      fetch("/api/webhooks/outbound"),
     ]);
     if (intRes.ok) {
       const json = await intRes.json();
@@ -73,6 +97,45 @@ export function IntegrationsClient() {
       setEndpoints(json.endpoints);
       setEvents(json.events);
       setWorkflows(json.workflows);
+    }
+    if (outRes.ok) {
+      const json = await outRes.json();
+      setOutboundDeliveries(json.deliveries ?? []);
+      if (json.stats) setOutboundStats(json.stats);
+    }
+  }
+
+  async function dispatchOutboundWebhook(e: React.FormEvent) {
+    e.preventDefault();
+    setDispatchingOut(true);
+    const res = await fetch("/api/webhooks/outbound", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        eventType: outEventType,
+        targetUrl: outTargetUrl,
+        simulateFailure: simulateDlq,
+      }),
+    });
+    setDispatchingOut(false);
+    if (res.ok) {
+      const json = await res.json();
+      notify(
+        json.delivery.status === "FAILED_DLQ"
+          ? `Event queued in DLQ (HTTP 503) with HMAC-SHA256 signature`
+          : `Signed outbound webhook delivered (HTTP 200)`
+      );
+      await loadAll();
+    }
+  }
+
+  async function replayDlqDelivery(id: string) {
+    setReplayingId(id);
+    const res = await fetch(`/api/webhooks/outbound/${id}/replay`, { method: "POST" });
+    setReplayingId(null);
+    if (res.ok) {
+      notify("DLQ delivery re-signed and replayed successfully (HTTP 200)!");
+      await loadAll();
     }
   }
 
@@ -200,10 +263,24 @@ export function IntegrationsClient() {
           >
             <Webhook className="h-3.5 w-3.5 shrink-0" /> Live Webhooks ({endpoints.length})
           </button>
+          <button
+            type="button"
+            onClick={() => setTab("outbound")}
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 cursor-pointer ${
+              tab === "outbound" ? "bg-[#5e54f0] text-white" : "text-slate-500"
+            }`}
+          >
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0" /> Outbound & DLQ
+            {outboundStats.dlqCount > 0 && (
+              <span className="rounded-full bg-rose-500 px-1.5 py-0.2 text-[10px] font-bold text-white">
+                {outboundStats.dlqCount}
+              </span>
+            )}
+          </button>
         </div>
       </div>
 
-      {tab === "connectors" ? (
+      {tab === "connectors" && (
         <div className="space-y-4">
           <div className="relative max-w-md">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
@@ -261,7 +338,8 @@ export function IntegrationsClient() {
             })}
           </div>
         </div>
-      ) : (
+      )}
+      {tab === "webhooks" && (
         <div className="space-y-5">
           <div className="flex justify-end">
             <button
@@ -347,6 +425,141 @@ export function IntegrationsClient() {
                   </pre>
                 </details>
               ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tab === "outbound" && (
+        <div className="space-y-5">
+          {/* Dispatch Signed Event Bar */}
+          <form
+            onSubmit={dispatchOutboundWebhook}
+            className="rounded-2xl border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#0c0d1b] p-5 space-y-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-bold">
+                <ShieldCheck className="h-4 w-4 text-[#635bff]" /> Outbound HMAC-SHA256 Signed Dispatcher & DLQ
+              </div>
+              <div className="flex items-center gap-2 text-[11px] font-semibold">
+                <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-emerald-600 dark:text-emerald-300">
+                  Delivered: {outboundStats.deliveredCount}
+                </span>
+                <span className="rounded-full bg-rose-500/15 px-2.5 py-0.5 text-rose-500">
+                  DLQ Failed: {outboundStats.dlqCount}
+                </span>
+                <span className="rounded-full bg-[#635bff]/15 px-2.5 py-0.5 text-[#5b4ce6] dark:text-[#b4b2ff]">
+                  Replayed OK: {outboundStats.retriedCount}
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+              <select
+                value={outEventType}
+                onChange={(e) => setOutEventType(e.target.value)}
+                className="md:col-span-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0e1022] px-3 pr-7 py-2 text-xs outline-none focus:border-[#635bff]"
+              >
+                <option value="workflow.completed">workflow.completed</option>
+                <option value="lead.qualified">lead.qualified</option>
+                <option value="anomaly.triggered">anomaly.triggered</option>
+                <option value="billing.invoice_paid">billing.invoice_paid</option>
+              </select>
+              <input
+                value={outTargetUrl}
+                onChange={(e) => setOutTargetUrl(e.target.value)}
+                placeholder="https://hooks.your-service.com/zifon"
+                className="md:col-span-6 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.04] px-3.5 py-2 font-mono text-xs outline-none focus:border-[#635bff]"
+              />
+              <button
+                type="submit"
+                disabled={dispatchingOut}
+                className="md:col-span-3 shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#5e54f0] px-4 py-2 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-60 cursor-pointer"
+              >
+                <Send className="h-3.5 w-3.5" />
+                {dispatchingOut ? "Signing..." : "Dispatch Signed Event"}
+              </button>
+            </div>
+
+            <label className="inline-flex items-center gap-2 text-xs text-slate-500 dark:text-[#9c9fbe] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={simulateDlq}
+                onChange={(e) => setSimulateDlq(e.target.checked)}
+                className="h-3.5 w-3.5 rounded accent-[#635bff]"
+              />
+              Simulate downstream HTTP 503 failure to route delivery into Dead-Letter Queue (DLQ)
+            </label>
+          </form>
+
+          {/* Delivery & DLQ Table */}
+          <div className="rounded-2xl border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#0c0d1b] p-5">
+            <h2 className="text-sm font-bold mb-4">Signed Outbound Deliveries & Dead-Letter Queue</h2>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-slate-200 dark:border-white/10 text-[10px] uppercase text-slate-400">
+                  <tr>
+                    <th className="py-2.5 px-3 whitespace-nowrap">Status</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap">Event</th>
+                    <th className="py-2.5 px-3">Target & X-Zifon-Signature</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap text-center">Attempts</th>
+                    <th className="py-2.5 px-3 whitespace-nowrap text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-white/[0.05]">
+                  {outboundDeliveries.map((d) => (
+                    <tr key={d.id}>
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                            d.status === "FAILED_DLQ"
+                              ? "bg-rose-500/15 text-rose-500"
+                              : d.status === "RETRIED_OK"
+                              ? "bg-[#635bff]/15 text-[#5b4ce6] dark:text-[#b4b2ff]"
+                              : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300"
+                          }`}
+                        >
+                          {d.status} ({d.httpStatus})
+                        </span>
+                      </td>
+                      <td className="py-3 px-3 font-mono font-semibold whitespace-nowrap">
+                        {d.eventType}
+                      </td>
+                      <td className="py-3 px-3 max-w-[300px]">
+                        <div className="truncate font-medium">{d.targetUrl}</div>
+                        <div className="truncate font-mono text-[10px] text-slate-400 mt-0.5">
+                          X-Zifon-Signature: {d.signatureHeader}
+                        </div>
+                        {d.lastError && (
+                          <div className="truncate text-[10px] text-rose-500 mt-0.5">
+                            {d.lastError}
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-3 px-3 text-center font-mono whitespace-nowrap">
+                        #{d.attemptCount} · {d.latencyMs}ms
+                      </td>
+                      <td className="py-3 px-3 text-right whitespace-nowrap">
+                        {d.status === "FAILED_DLQ" ? (
+                          <button
+                            type="button"
+                            disabled={replayingId === d.id}
+                            onClick={() => replayDlqDelivery(d.id)}
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#635bff] px-3 py-1.5 text-[11px] font-semibold text-white hover:opacity-95 disabled:opacity-60 cursor-pointer"
+                          >
+                            <RotateCcw className="h-3 w-3" />
+                            {replayingId === d.id ? "Replaying..." : "Replay DLQ"}
+                          </button>
+                        ) : (
+                          <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">
+                            Verified
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </div>
         </div>

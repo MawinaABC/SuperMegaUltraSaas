@@ -39,7 +39,13 @@
   - [x] Workflow Studio Chaos & Load Stress Lab (`src/lib/stress-engine.ts`, `/api/workflows/[id]/stress`, P50/P95/P99 latency percentiles, 5-bucket latency histograms, bottleneck node detection, chaos fault injection)
   - [x] Live Status & Incident Manager (`/app/status`, `/api/incidents/*`, synced live to `/share/[token]` executive status page timeline & dynamic operational pill) + Guardrails table horizontal-clip polish
   - [x] 45 passing Vitest tests across 15 suites + 111 verified routes + 7/7 live Chromium E2E QA PASS (0 console errors)
-- [ ] **Wave 11+ (Next 100x Upgrade Loop)**: Ready for Checkpoint 6 architecture review!
+- [x] **Wave 11 (100x Upgrade Batch 5)**:
+  - [x] AI Evals & Regression Datasets Studio (`/app/evals`, `src/lib/evals-engine.ts`, golden test cases, candidate model comparison, latency SLA & keyword assertion scoring, `IMPROVED / PASS / REGRESSION` CI gates)
+  - [x] Unified Live Log Explorer & Distributed Trace Inspector (`/app/logs`, `src/lib/log-explorer.ts`, `/api/logs`, full-text + facet search across WORKFLOW, GUARDRAIL, WEBHOOK, AUDIT & FINOPS streams, inline JSON trace viewer, NDJSON export)
+  - [x] Outbound HMAC-SHA256 Signed Webhooks & Dead-Letter Queue (DLQ) Replay (`/app/integrations` `Outbound & DLQ` tab, `src/lib/webhook-signer.ts`, Stripe-compatible `t=...,v1=<hmac>` signatures, exponential backoff, 1-click DLQ Replay)
+  - [x] Wave 10 QA visual polish (3-column horizontal Workflow Studio at 1280px, spacious `/app/status` Incident select layout)
+  - [x] 60 passing Vitest tests across 18 suites + 119 verified routes + 6/6 live Chromium E2E QA PASS (0 console errors)
+- [ ] **Wave 12+ (Next 100x Upgrade Loop)**: Ready for Checkpoint 7 architecture review!
 
 ## Last Verified Commits & Status
 - Initialized: 2026-12-04T13:32:30+05:00

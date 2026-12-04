@@ -15,6 +15,7 @@
 | **Autonomous AI Agents (HITL)** | `/app/agents` | Deploy multi-step autonomous agents (`RevOps Deal Closer`, `SRE Guardian`, `CFO Intelligence`, `SOC 2 Auditor`) with 4-step live reasoning traces and **Human-in-the-Loop (Approve & Execute / Reject)** governance. |
 | **Knowledge Base & RAG Studio** | `/app/knowledge` | Zero-dependency TF-IDF + Cosine Similarity semantic chunking & retrieval engine powering grounded citations inside AI Copilot & Workflow RAG nodes. |
 | **AI Prompt Studio & Benchmarker** | `/app/prompts` | Versioned system/user prompt IDE with live `{{variable}}` extraction and a side-by-side **A/B Model Benchmark Arena**. |
+| **AI Evals & Regression Suite** | `/app/evals` | Golden assertion datasets, multi-model accuracy + latency SLA rubric scoring, and automated `IMPROVED / PASS / REGRESSION` CI promotion gates. |
 | **Predictive Analytics Studio** | `/app/analytics` | OLS linear trend + seasonal forecasting with 95% confidence cones, interactive What-If ROI Simulator, cohort retention heatmap, conversion funnel, and 1-click Anomaly Auto-Remediation. |
 | **Natural Language AI Copilot** | `/app/assistant` | Multi-thread workspace AI agent with live Prisma DB tool-calling (`/audit`, `/forecast`, `/leads`, `/create-workflow`), inline KPI/table widgets, and direct workflow deployment from chat. |
 | **AI Lead & Operations CRM** | `/app/leads` | Kanban board + searchable table views, explainable 0–100 neural ICP lead scoring, slide-over activity drawer, and CSV export. |
@@ -22,7 +23,8 @@
 | **Feature Flags & Rollouts** | `/app/flags`, `/api/v1/flags/evaluate` | Deterministic FNV-1a consistent hashing rollouts (`0–100%`), targeting rules (`plan`, `email`, `region`), instant kill switches, and a public Bearer SDK evaluation endpoint. |
 | **AI FinOps Observatory** | `/app/finops` | 30-day LLM token & USD cost attribution by model and surface, semantic cache savings tracker, monthly budget cap guards, and a **1-Click AI Cost Optimizer**. |
 | **Live Status & Incidents** | `/app/status`, `/share/[token]` | Incident and maintenance window manager wired live into public executive status pages with dynamic operational status pills and real-time timelines. |
-| **Integrations & Live Webhooks** | `/app/integrations`, `/api/webhooks/[token]` | 18+ enterprise connectors + real live incoming webhook endpoints that log payloads/latency and automatically trigger linked DAG workflows. |
+| **Unified Live Log Explorer** | `/app/logs` | Full-text and facet search across Workflow Runs, Guardrails, Webhooks, FinOps LLM traces, and Audit Logs with inline Distributed Trace JSON inspection and NDJSON export. |
+| **Integrations, Webhooks & DLQ** | `/app/integrations`, `/api/webhooks/[token]` | 18+ enterprise connectors, live incoming webhooks triggering workflows, plus **Outbound HMAC-SHA256 Signed Webhooks** with **Dead-Letter Queue (DLQ) 1-Click Replay**. |
 | **Zero-Trust Security & OpenAPI** | `/app/security`, `/docs`, `/api/openapi.json` | Reveal-once `zfn_live_*` scoped SHA-256 API keys, **RFC-6238 TOTP 2FA**, **SAML 2.0 Enterprise SSO + SP Metadata XML**, machine-readable **OpenAPI 3.1 Spec**, interactive Try-It Live docs playground, and immutable Audit Log. |
 | **Reports, Team & Billing** | `/app/reports`, `/app/team`, `/app/billing`, `/app/settings` | Live executive report snapshots (JSON & Print/PDF), RBAC team invites & role management, plan upgrades with usage meters & printable invoice receipts, and Light/Dark theme persistence. |
 
@@ -37,7 +39,7 @@ flowchart LR
   Next --> Engine["Topological DAG Workflow Engine"]
   Next --> Forecast["OLS 95% CI Forecasting Engine"]
   Next --> Copilot["Workspace Tool-Calling AI Copilot"]
-  Engine --> Prisma["Prisma 6 ORM (37 Models)"]
+  Engine --> Prisma["Prisma 6 ORM (41 Models)"]
   Forecast --> Prisma
   Copilot --> Prisma
   Prisma --> DB[("SQLite / PostgreSQL")]

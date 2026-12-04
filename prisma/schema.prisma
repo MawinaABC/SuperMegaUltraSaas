@@ -63,6 +63,9 @@ model Workspace {
   tokenUsageRecords  TokenUsageRecord[]
   ssoConfig          SsoConfig?
   statusIncidents    StatusIncident[]
+  evalDatasets       EvalDataset[]
+  evalRuns           EvalRun[]
+  outboundDeliveries OutboundWebhookDelivery[]
 }
 
 model WorkspaceMember {
@@ -611,6 +614,80 @@ model StatusIncident {
   createdAt   DateTime  @default(now())
   resolvedAt  DateTime?
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+}
+
+model EvalDataset {
+  id               String     @id @default(cuid())
+  workspaceId      String
+  name             String
+  description      String
+  targetModel      String     @default("zifon-ultra-4")
+  passThresholdPct Float      @default(85)
+  lastPassRatePct  Float      @default(0)
+  lastRunAt        DateTime?
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+  workspace        Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  cases            EvalCase[]
+  runs             EvalRun[]
+
+  @@index([workspaceId])
+}
+
+model EvalCase {
+  id               String      @id @default(cuid())
+  datasetId        String
+  inputPrompt      String
+  expectedKeywords String
+  expectedCategory String      @default("general")
+  maxLatencyMs     Int         @default(800)
+  rubricWeight     Float       @default(1.0)
+  createdAt        DateTime    @default(now())
+  dataset          EvalDataset @relation(fields: [datasetId], references: [id], onDelete: Cascade)
+
+  @@index([datasetId])
+}
+
+model EvalRun {
+  id               String      @id @default(cuid())
+  datasetId        String
+  workspaceId      String
+  model            String
+  baselinePassRate Float       @default(0)
+  passRatePct      Float
+  avgScore         Float
+  avgLatencyMs     Int
+  passedCount      Int
+  totalCount       Int
+  regressionStatus String      @default("PASS") // PASS | REGRESSION | IMPROVED
+  resultsJson      String      @default("[]")
+  createdAt        DateTime    @default(now())
+  dataset          EvalDataset @relation(fields: [datasetId], references: [id], onDelete: Cascade)
+  workspace        Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+  @@index([datasetId])
+}
+
+model OutboundWebhookDelivery {
+  id              String    @id @default(cuid())
+  workspaceId     String
+  eventType       String
+  targetUrl       String
+  signingSecret   String
+  signatureHeader String
+  payloadJson     String
+  status          String    @default("DELIVERED") // DELIVERED | FAILED_DLQ | RETRIED_OK
+  httpStatus      Int       @default(200)
+  attemptCount    Int       @default(1)
+  nextRetryAt     DateTime?
+  latencyMs       Int       @default(120)
+  lastError       String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@index([workspaceId, createdAt])
 }

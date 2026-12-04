@@ -169,17 +169,17 @@ export function StatusIncidentsClient() {
           <Plus className="h-4 w-4 text-[#635bff]" /> Publish Incident or Maintenance Window
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Incident title (e.g., EU-West Webhook Burst)"
-            className="md:col-span-2 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.04] px-3.5 py-2 text-xs outline-none focus:border-[#635bff]"
+            className="md:col-span-5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.04] px-3.5 py-2 text-xs outline-none focus:border-[#635bff]"
           />
           <select
             value={component}
             onChange={(e) => setComponent(e.target.value)}
-            className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0e1022] px-3 py-2 text-xs outline-none focus:border-[#635bff]"
+            className="md:col-span-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0e1022] px-3 pr-7 py-2 text-xs outline-none focus:border-[#635bff]"
           >
             {COMPONENTS.map((c) => (
               <option key={c} value={c}>
@@ -187,26 +187,24 @@ export function StatusIncidentsClient() {
               </option>
             ))}
           </select>
-          <div className="grid grid-cols-2 gap-2">
-            <select
-              value={severity}
-              onChange={(e) => setSeverity(e.target.value as "MINOR" | "MAJOR" | "MAINTENANCE")}
-              className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0e1022] px-2.5 py-2 text-xs outline-none focus:border-[#635bff]"
-            >
-              <option value="MINOR">Minor</option>
-              <option value="MAJOR">Major</option>
-              <option value="MAINTENANCE">Maintenance</option>
-            </select>
-            <select
-              value={status}
-              onChange={(e) => setStatus(e.target.value as "INVESTIGATING" | "MONITORING" | "RESOLVED")}
-              className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0e1022] px-2.5 py-2 text-xs outline-none focus:border-[#635bff]"
-            >
-              <option value="INVESTIGATING">Investigating</option>
-              <option value="MONITORING">Monitoring</option>
-              <option value="RESOLVED">Resolved</option>
-            </select>
-          </div>
+          <select
+            value={severity}
+            onChange={(e) => setSeverity(e.target.value as "MINOR" | "MAJOR" | "MAINTENANCE")}
+            className="md:col-span-2 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0e1022] px-3 pr-7 py-2 text-xs outline-none focus:border-[#635bff]"
+          >
+            <option value="MINOR">Minor</option>
+            <option value="MAJOR">Major</option>
+            <option value="MAINTENANCE">Maintenance</option>
+          </select>
+          <select
+            value={status}
+            onChange={(e) => setStatus(e.target.value as "INVESTIGATING" | "MONITORING" | "RESOLVED")}
+            className="md:col-span-2 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0e1022] px-3 pr-7 py-2 text-xs outline-none focus:border-[#635bff]"
+          >
+            <option value="INVESTIGATING">Investigating</option>
+            <option value="MONITORING">Monitoring</option>
+            <option value="RESOLVED">Resolved</option>
+          </select>
         </div>
 
         <div className="flex flex-col sm:flex-row gap-3">
