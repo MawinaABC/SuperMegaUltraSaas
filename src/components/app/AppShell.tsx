@@ -27,6 +27,7 @@ import {
   X,
   Check,
   AlertTriangle,
+  Sparkles,
 } from "lucide-react";
 import { ZifonLogo } from "@/components/brand/ZifonLogo";
 import { CommandPalette } from "./CommandPalette";
@@ -65,6 +66,7 @@ const NAV_GROUPS = [
       { href: "/app/workflows", label: "Workflows", icon: Workflow },
       { href: "/app/analytics", label: "Analytics", icon: BarChart3 },
       { href: "/app/assistant", label: "AI Copilot", icon: Bot },
+      { href: "/app/prompts", label: "Prompt Studio", icon: Sparkles },
       { href: "/app/leads", label: "Leads CRM", icon: Users },
     ],
   },

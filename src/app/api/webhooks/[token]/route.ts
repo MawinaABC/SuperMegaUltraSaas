@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { executeWorkflowInDb } from "@/lib/workflow-engine";
+import { emitWorkspaceEvent } from "@/lib/event-bus";
 
 export async function POST(
   req: NextRequest,
@@ -65,6 +66,13 @@ export async function POST(
   await prisma.webhookEndpoint.update({
     where: { id: endpoint.id },
     data: { lastTriggeredAt: new Date() },
+  });
+
+  emitWorkspaceEvent(endpoint.workspaceId, {
+    kind: "webhook",
+    title: endpoint.name,
+    detail: `HTTP 200 · ${processingMs}ms${runId ? " · triggered workflow" : ""}`,
+    status: "SUCCESS",
   });
 
   return NextResponse.json({

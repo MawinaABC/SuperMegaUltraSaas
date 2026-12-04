@@ -1,5 +1,6 @@
 import { prisma } from "./prisma";
 import { recordAuditLog } from "./audit";
+import { emitWorkspaceEvent } from "./event-bus";
 
 export interface GraphNode {
   id: string;
@@ -344,6 +345,13 @@ export async function executeWorkflowInDb(params: {
       steps: stepResults.length,
       triggeredBy: params.triggeredBy,
     },
+  });
+
+  emitWorkspaceEvent(params.workspaceId, {
+    kind: "workflow",
+    title: workflow.name,
+    detail: `SUCCESS in ${run.durationMs}ms (${stepResults.length} steps · ${params.triggeredBy})`,
+    status: "SUCCESS",
   });
 
   return run;

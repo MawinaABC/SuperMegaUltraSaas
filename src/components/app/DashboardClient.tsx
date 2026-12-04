@@ -24,6 +24,12 @@ import {
   CheckCircle2,
   Clock,
   Sparkles,
+  Share2,
+  Radio,
+  Copy,
+  Check,
+  X,
+  ExternalLink,
 } from "lucide-react";
 import { formatCompactNumber, formatCurrency } from "@/lib/utils";
 
@@ -87,6 +93,13 @@ export function DashboardClient({ workspaceName }: { workspaceName: string }) {
   const [simulating, setSimulating] = useState(false);
   const [runningWfId, setRunningWfId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [sseConnected, setSseConnected] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [shareLinks, setShareLinks] = useState<
+    Array<{ id: string; token: string; title: string; viewCount: number }>
+  >([]);
+  const [newShareTitle, setNewShareTitle] = useState("");
+  const [copiedToken, setCopiedToken] = useState<string | null>(null);
 
   const loadData = useCallback(async (selectedDays: number) => {
     setLoading(true);
@@ -103,6 +116,58 @@ export function DashboardClient({ workspaceName }: { workspaceName: string }) {
   useEffect(() => {
     loadData(days);
   }, [days, loadData]);
+
+  // Real-time Server-Sent Events (SSE) subscription
+  useEffect(() => {
+    const es = new EventSource("/api/events/stream");
+    es.addEventListener("connected", () => {
+      setSseConnected(true);
+    });
+    es.addEventListener("workspace_event", (ev) => {
+      try {
+        const parsed = JSON.parse((ev as MessageEvent).data);
+        setData((prev) =>
+          prev
+            ? {
+                ...prev,
+                realtimeFeed: [parsed, ...prev.realtimeFeed].slice(0, 14),
+              }
+            : prev
+        );
+      } catch {
+        // ignore malformed sse event
+      }
+    });
+    es.onerror = () => {
+      setSseConnected(false);
+    };
+    return () => {
+      es.close();
+    };
+  }, []);
+
+  async function openShareModal() {
+    setShareOpen(true);
+    const res = await fetch("/api/share");
+    if (res.ok) setShareLinks((await res.json()).links);
+  }
+
+  async function createShareLink(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/share", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: newShareTitle.trim() || `${workspaceName} — Live Executive Status`,
+      }),
+    });
+    if (res.ok) {
+      setNewShareTitle("");
+      const listRes = await fetch("/api/share");
+      if (listRes.ok) setShareLinks((await listRes.json()).links);
+      showToast("Public live status link published!");
+    }
+  }
 
   function showToast(msg: string) {
     setToast(msg);
@@ -238,6 +303,25 @@ export function DashboardClient({ workspaceName }: { workspaceName: string }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-[11px] font-semibold ${
+              sseConnected
+                ? "border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                : "border-slate-200 dark:border-white/10 text-slate-400"
+            }`}
+          >
+            <Radio className={`h-3.5 w-3.5 ${sseConnected ? "animate-pulse" : ""}`} />
+            {sseConnected ? "SSE Live" : "Connecting..."}
+          </span>
+
+          <button
+            type="button"
+            onClick={openShareModal}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0d0f20] px-3.5 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-[#635bff]/50 cursor-pointer"
+          >
+            <Share2 className="h-3.5 w-3.5 text-[#635bff]" /> Share Live Link
+          </button>
+
           <button
             type="button"
             onClick={handleSimulateTraffic}
@@ -537,6 +621,89 @@ export function DashboardClient({ workspaceName }: { workspaceName: string }) {
           )}
         </div>
       </div>
+
+      {/* Public Live Share Modal */}
+      {shareOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xs p-4"
+          onClick={() => setShareOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#0d0f20] p-6 shadow-2xl space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-base font-bold">Share Live Public Dashboard</h2>
+                <p className="text-xs text-slate-400">
+                  Publish a read-only obsidian executive status link for investors or customers.
+                </p>
+              </div>
+              <button type="button" onClick={() => setShareOpen(false)} className="p-1 cursor-pointer">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={createShareLink} className="flex gap-2">
+              <input
+                value={newShareTitle}
+                onChange={(e) => setNewShareTitle(e.target.value)}
+                placeholder="Snapshot title (e.g. Q4 Board Live Status)"
+                className="flex-1 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 px-3 py-2 text-xs outline-none focus:border-[#635bff]"
+              />
+              <button
+                type="submit"
+                className="rounded-xl bg-[#5e54f0] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
+              >
+                Publish
+              </button>
+            </form>
+
+            <div className="space-y-2 max-h-60 overflow-y-auto">
+              {shareLinks.map((lnk) => {
+                const path = `/share/${lnk.token}`;
+                return (
+                  <div
+                    key={lnk.id}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03] p-3 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate font-semibold">{lnk.title}</div>
+                      <div className="font-mono text-[10px] text-slate-400">
+                        {path} · {lnk.viewCount} views
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard.writeText(`${window.location.origin}${path}`);
+                          setCopiedToken(lnk.token);
+                          setTimeout(() => setCopiedToken(null), 1800);
+                        }}
+                        className="rounded-lg border border-slate-200 dark:border-white/10 p-1.5 cursor-pointer"
+                      >
+                        {copiedToken === lnk.token ? (
+                          <Check className="h-3.5 w-3.5 text-emerald-500" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                      <Link
+                        href={path}
+                        target="_blank"
+                        className="rounded-lg bg-[#5e54f0] p-1.5 text-white"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </Link>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -81,6 +81,18 @@ export async function PATCH(
       },
     });
 
+    if (graphChanged) {
+      await prisma.workflowSnapshot.create({
+        data: {
+          workflowId: updated.id,
+          version: updated.version,
+          label: `Saved v${updated.version} by ${ctx.user.name}`,
+          nodesJson: updated.nodesJson,
+          edgesJson: updated.edgesJson,
+        },
+      });
+    }
+
     await recordAuditLog({
       workspaceId: ctx.workspace.id,
       actorId: ctx.user.id,

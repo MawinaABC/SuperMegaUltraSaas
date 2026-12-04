@@ -31,6 +31,8 @@ import {
   Clock,
   Activity,
   Plus,
+  RotateCcw,
+  History,
 } from "lucide-react";
 
 interface ZifonNodeData extends Record<string, unknown> {
@@ -152,6 +154,15 @@ interface WorkflowDetail {
   runs: RunRecord[];
 }
 
+interface SnapshotRecord {
+  id: string;
+  version: number;
+  label: string;
+  nodesJson: string;
+  edgesJson: string;
+  createdAt: string;
+}
+
 export function WorkflowStudioClient({ workflowId }: { workflowId: string }) {
   const [workflow, setWorkflow] = useState<WorkflowDetail | null>(null);
   const [name, setName] = useState("");
@@ -159,7 +170,9 @@ export function WorkflowStudioClient({ workflowId }: { workflowId: string }) {
   const [nodes, setNodes, onNodesChange] = useNodesState<ZifonFlowNode>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
-  const [inspectorTab, setInspectorTab] = useState<"config" | "trace" | "history">("trace");
+  const [inspectorTab, setInspectorTab] = useState<"config" | "trace" | "history" | "versions">("trace");
+  const [snapshots, setSnapshots] = useState<SnapshotRecord[]>([]);
+  const [restoringId, setRestoringId] = useState<string | null>(null);
   const [testPayload, setTestPayload] = useState(
     JSON.stringify({ event: "lead.created", company: "QuantumPay", seats: 145 }, null, 2)
   );
@@ -189,9 +202,35 @@ export function WorkflowStudioClient({ workflowId }: { workflowId: string }) {
     }
   }, [workflowId, setNodes, setEdges]);
 
+  const loadSnapshots = useCallback(async () => {
+    const res = await fetch(`/api/workflows/${workflowId}/snapshots`);
+    if (res.ok) {
+      const json = await res.json();
+      setSnapshots(json.snapshots);
+    }
+  }, [workflowId]);
+
   useEffect(() => {
     loadWorkflow();
-  }, [loadWorkflow]);
+    loadSnapshots();
+  }, [loadWorkflow, loadSnapshots]);
+
+  async function restoreSnapshot(snapshotId: string) {
+    setRestoringId(snapshotId);
+    try {
+      const res = await fetch(
+        `/api/workflows/${workflowId}/snapshots/${snapshotId}/restore`,
+        { method: "POST" }
+      );
+      if (res.ok) {
+        notify("Restored workflow version snapshot!");
+        await loadWorkflow();
+        await loadSnapshots();
+      }
+    } finally {
+      setRestoringId(null);
+    }
+  }
 
   function notify(msg: string) {
     setToast(msg);
@@ -259,6 +298,7 @@ export function WorkflowStudioClient({ workflowId }: { workflowId: string }) {
         const json = await res.json();
         setWorkflow((prev) => (prev ? { ...prev, version: json.workflow.version } : prev));
         notify(`Saved graph (v${json.workflow.version})`);
+        loadSnapshots();
       }
     } finally {
       setSaving(false);
@@ -440,12 +480,13 @@ export function WorkflowStudioClient({ workflowId }: { workflowId: string }) {
 
         {/* Right Inspector & Trace Drawer */}
         <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0c0d1b] p-4 flex flex-col max-h-[650px]">
-          <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 dark:bg-white/[0.05] p-1 text-[11px] font-semibold mb-4">
+          <div className="grid grid-cols-4 gap-1 rounded-xl bg-slate-100 dark:bg-white/[0.05] p-1 text-[10px] font-semibold mb-4">
             {(
               [
                 { id: "config", label: "Node" },
-                { id: "trace", label: "Live Trace" },
-                { id: "history", label: "History" },
+                { id: "trace", label: "Trace" },
+                { id: "history", label: "Runs" },
+                { id: "versions", label: "Versions" },
               ] as const
             ).map((t) => (
               <button
@@ -558,6 +599,44 @@ export function WorkflowStudioClient({ workflowId }: { workflowId: string }) {
                       {activeRun.durationMs}ms · {activeRun.tokensUsed} tok
                     </span>
                   </div>
+
+                  {/* Execution Latency Flamegraph Waterfall */}
+                  <div className="rounded-xl border border-slate-200/80 dark:border-white/10 bg-slate-50/70 dark:bg-[#070812] p-3 space-y-2">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Execution Latency Flamegraph
+                    </div>
+                    {(() => {
+                      const totalMs = Math.max(
+                        1,
+                        activeRun.steps.reduce((acc, s) => acc + s.durationMs, 0)
+                      );
+                      let offsetMs = 0;
+                      return activeRun.steps.map((step) => {
+                        const leftPct = (offsetMs / totalMs) * 100;
+                        const widthPct = Math.max(8, (step.durationMs / totalMs) * 100);
+                        offsetMs += step.durationMs;
+                        return (
+                          <div key={`flame_${step.id}`} className="space-y-0.5">
+                            <div className="flex justify-between text-[10px]">
+                              <span className="truncate font-medium">{step.nodeLabel}</span>
+                              <span className="font-mono text-[#5b4ce6] dark:text-[#b8b6ff]">
+                                {step.durationMs}ms
+                              </span>
+                            </div>
+                            <div className="h-2 w-full rounded-full bg-slate-200/80 dark:bg-white/10 relative overflow-hidden">
+                              <div
+                                className="absolute top-0 bottom-0 rounded-full bg-gradient-to-r from-[#8b8df8] to-[#5848e8]"
+                                style={{
+                                  left: `${Math.min(92, leftPct)}%`,
+                                  width: `${Math.min(100 - leftPct, widthPct)}%`,
+                                }}
+                              />
+                            </div>
+                          </div>
+                        );
+                      });
+                    })()}
+                  </div>
                   {activeRun.steps.map((step, i) => (
                     <details
                       key={step.id}
@@ -620,6 +699,58 @@ export function WorkflowStudioClient({ workflowId }: { workflowId: string }) {
                     </span>
                   </button>
                 ))
+              )}
+            </div>
+          )}
+          {inspectorTab === "versions" && (
+            <div className="flex-1 overflow-y-auto space-y-2.5">
+              {snapshots.length === 0 ? (
+                <div className="py-8 text-center text-xs text-slate-400">
+                  Save the workflow graph to create version snapshots for 1-click rollback.
+                </div>
+              ) : (
+                snapshots.map((snap) => {
+                  let nCount = 0;
+                  let eCount = 0;
+                  try {
+                    nCount = (JSON.parse(snap.nodesJson) as unknown[]).length;
+                    eCount = (JSON.parse(snap.edgesJson) as unknown[]).length;
+                  } catch {
+                    // ignore
+                  }
+                  return (
+                    <div
+                      key={snap.id}
+                      className="rounded-xl border border-slate-100 dark:border-white/[0.08] bg-slate-50/60 dark:bg-white/[0.02] p-3 space-y-2"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-bold">
+                          <History className="h-3.5 w-3.5 text-[#635bff]" /> v{snap.version}
+                        </span>
+                        <span className="text-[10px] text-slate-400">
+                          {nCount} nodes · {eCount} edges
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-[#9c9fbe]">
+                        {snap.label}
+                      </div>
+                      <div className="flex items-center justify-between pt-1">
+                        <span className="text-[10px] text-slate-400">
+                          {new Date(snap.createdAt).toLocaleString()}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={restoringId === snap.id}
+                          onClick={() => restoreSnapshot(snap.id)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#5e54f0]/15 px-2.5 py-1 text-[10px] font-semibold text-[#5b4ce6] dark:text-[#b8b6ff] hover:bg-[#5e54f0] hover:text-white transition cursor-pointer"
+                        >
+                          <RotateCcw className="h-3 w-3" />
+                          {restoringId === snap.id ? "..." : "Restore"}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
               )}
             </div>
           )}

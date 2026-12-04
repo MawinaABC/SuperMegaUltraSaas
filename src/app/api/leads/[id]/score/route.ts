@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireWorkspaceContext } from "@/lib/auth";
 import { computeAiLeadScore } from "@/lib/lead-scoring";
+import { emitWorkspaceEvent } from "@/lib/event-bus";
 
 export async function POST(
   _req: NextRequest,
@@ -36,6 +37,13 @@ export async function POST(
       },
     },
     include: { activities: { orderBy: { createdAt: "desc" }, take: 10 } },
+  });
+
+  emitWorkspaceEvent(ctx.workspace.id, {
+    kind: "lead",
+    title: `AI Lead Scored: ${updated.company}`,
+    detail: `${updated.name} scored ${scored.score}/100`,
+    status: "SUCCESS",
   });
 
   return NextResponse.json({ lead: updated });

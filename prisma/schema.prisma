@@ -48,6 +48,9 @@ model Workspace {
   auditLogs        AuditLog[]
   reports          Report[]
   invoices         Invoice[]
+  promptTemplates  PromptTemplate[]
+  promptBenchmarks PromptBenchmark[]
+  shareLinks       ShareLink[]
 }
 
 model WorkspaceMember {
@@ -83,8 +86,9 @@ model Workflow {
   lastRunAt     DateTime?
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
-  workspace     Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspace     Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   runs          WorkflowRun[]
+  snapshots     WorkflowSnapshot[]
 
   @@index([workspaceId])
 }
@@ -352,4 +356,76 @@ model BlogPost {
   readMinutes Int      @default(6)
   publishedAt DateTime @default(now())
   featured    Boolean  @default(false)
+}
+
+model PromptTemplate {
+  id           String            @id @default(cuid())
+  workspaceId  String
+  name         String
+  category     String            @default("Classification")
+  systemPrompt String
+  userTemplate String
+  model        String            @default("zifon-neural-v4")
+  temperature  Float             @default(0.3)
+  version      Int               @default(1)
+  avgLatencyMs Int               @default(148)
+  avgScore     Float             @default(94.2)
+  runCount     Int               @default(0)
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  workspace    Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  benchmarks   PromptBenchmark[]
+
+  @@index([workspaceId])
+}
+
+model PromptBenchmark {
+  id          String         @id @default(cuid())
+  templateId  String
+  workspaceId String
+  inputJson   String         @default("{}")
+  modelA      String
+  modelB      String
+  outputA     String
+  outputB     String
+  latencyAMs  Int
+  latencyBMs  Int
+  scoreA      Float
+  scoreB      Float
+  winner      String
+  createdAt   DateTime       @default(now())
+  template    PromptTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  workspace   Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([templateId])
+  @@index([workspaceId])
+}
+
+model WorkflowSnapshot {
+  id         String   @id @default(cuid())
+  workflowId String
+  version    Int
+  label      String
+  nodesJson  String
+  edgesJson  String
+  createdAt  DateTime @default(now())
+  workflow   Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+
+  @@index([workflowId, createdAt])
+}
+
+model ShareLink {
+  id            String    @id @default(cuid())
+  workspaceId   String
+  token         String    @unique
+  title         String
+  showRevenue   Boolean   @default(true)
+  showWorkflows Boolean   @default(true)
+  showAnomalies Boolean   @default(true)
+  isActive      Boolean   @default(true)
+  viewCount     Int       @default(0)
+  createdAt     DateTime  @default(now())
+  workspace     Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
 }

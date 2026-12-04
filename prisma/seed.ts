@@ -874,6 +874,99 @@ Inside Zifon Analytics Studio, every revenue, volume, and retention series is au
     });
   }
 
+  // 16. Seed Wave 7 Prompt Templates, Workflow Snapshots & Public Share Link (idempotent)
+  const existingPrompts = await prisma.promptTemplate.count({
+    where: { workspaceId: primaryWs.id },
+  });
+  if (existingPrompts === 0) {
+    await prisma.promptTemplate.createMany({
+      data: [
+        {
+          workspaceId: primaryWs.id,
+          name: "Enterprise ICP Lead Qualification",
+          category: "Sales AI",
+          systemPrompt: "You are a B2B SaaS revenue analyst. Score inbound enterprise leads from 0-100 based on title seniority, seat count, and urgency.",
+          userTemplate: "Evaluate lead {{name}} ({{role}}) at {{company}} requesting {{seats}} seats via {{source}}.",
+          model: "zifon-neural-v4",
+          temperature: 0.2,
+          avgLatencyMs: 142,
+          avgScore: 95.8,
+          runCount: 412,
+        },
+        {
+          workspaceId: primaryWs.id,
+          name: "SRE Latency Anomaly Root-Cause Triage",
+          category: "DevOps AI",
+          systemPrompt: "Diagnose P95 latency spikes and error surges concisely. Output root cause hypothesis and immediate auto-remediation step.",
+          userTemplate: "Cluster {{region}} experienced {{deviation}} deviation on metric {{metric}}. Recent deploy: {{deploy}}.",
+          model: "zifon-ops-fast",
+          temperature: 0.1,
+          avgLatencyMs: 92,
+          avgScore: 93.4,
+          runCount: 289,
+        },
+        {
+          workspaceId: primaryWs.id,
+          name: "Multilingual VIP Support Reply Drafter",
+          category: "Customer Ops",
+          systemPrompt: "Draft empathetic, accurate, concise enterprise support replies matching the customer's language and SLA tier.",
+          userTemplate: "Customer {{customer}} ({{tier}}) reported: {{issue}}. Account health: {{health}}.",
+          model: "zifon-reasoner-pro",
+          temperature: 0.4,
+          avgLatencyMs: 224,
+          avgScore: 96.7,
+          runCount: 640,
+        },
+        {
+          workspaceId: primaryWs.id,
+          name: "Weekly Board Executive KPI Synthesizer",
+          category: "Analytics AI",
+          systemPrompt: "Synthesize weekly operational metrics, workflow ROI, and pipeline changes into 3 crisp executive bullet points.",
+          userTemplate: "Summarize period {{period}}: Ops={{ops}}, Revenue={{revenue}}, HoursSaved={{hours}}.",
+          model: "zifon-neural-v4",
+          temperature: 0.3,
+          avgLatencyMs: 168,
+          avgScore: 95.1,
+          runCount: 84,
+        },
+      ],
+    });
+  }
+
+  await prisma.shareLink.upsert({
+    where: { token: "zifon-live-exec-demo" },
+    update: {},
+    create: {
+      workspaceId: primaryWs.id,
+      token: "zifon-live-exec-demo",
+      title: "Zifon Enterprise Labs — Live Q4 Operations & SLA Status",
+      showRevenue: true,
+      showWorkflows: true,
+      showAnomalies: true,
+      isActive: true,
+      viewCount: 142,
+    },
+  });
+
+  // Ensure every workflow has at least one baseline snapshot
+  const allWfs = await prisma.workflow.findMany({
+    where: { workspaceId: primaryWs.id },
+    include: { _count: { select: { snapshots: true } } },
+  });
+  for (const wf of allWfs) {
+    if (wf._count.snapshots === 0) {
+      await prisma.workflowSnapshot.create({
+        data: {
+          workflowId: wf.id,
+          version: wf.version,
+          label: `Initial baseline v${wf.version}`,
+          nodesJson: wf.nodesJson,
+          edgesJson: wf.edgesJson,
+        },
+      });
+    }
+  }
+
   console.log("Zifon seed completed successfully!");
 }
 

@@ -1,0 +1,15 @@
+services:
+  zifon-saas:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      - DATABASE_URL=file:/data/zifon.db
+      - SESSION_SECRET=change-this-in-production-32-chars-minimum
+      - NEXT_PUBLIC_APP_URL=http://localhost:3000
+    volumes:
+      - zifon_data:/data
+    restart: unless-stopped
+
+volumes:
+  zifon_data:
