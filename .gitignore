@@ -18,6 +18,7 @@ prisma/dev.db-wal
 # Local Agent State & Reference File
 .zifon-heartbeat
 Референц.webp
+tsconfig.tsbuildinfo
 
 # Logs & OS
 *.log
