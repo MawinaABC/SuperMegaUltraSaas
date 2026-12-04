@@ -1,0 +1,887 @@
+import { PrismaClient } from "@prisma/client";
+import bcrypt from "bcryptjs";
+import crypto from "crypto";
+
+const prisma = new PrismaClient();
+
+function makeGraph(
+  nodes: Array<{
+    id: string;
+    type: string;
+    x: number;
+    y: number;
+    label: string;
+    category: string;
+    config: Record<string, unknown>;
+  }>,
+  edges: Array<{ id: string; source: string; target: string; label?: string }>
+) {
+  return {
+    nodesJson: JSON.stringify(
+      nodes.map((n) => ({
+        id: n.id,
+        type: "zifonNode",
+        position: { x: n.x, y: n.y },
+        data: {
+          label: n.label,
+          nodeType: n.type,
+          category: n.category,
+          config: n.config,
+        },
+      }))
+    ),
+    edgesJson: JSON.stringify(
+      edges.map((e) => ({
+        id: e.id,
+        source: e.source,
+        target: e.target,
+        label: e.label,
+        animated: true,
+        style: { stroke: "#6D66F5", strokeWidth: 2 },
+      }))
+    ),
+  };
+}
+
+async function main() {
+  console.log("Seeding Zifon AI SaaS database...");
+
+  const passwordHash = await bcrypt.hash("ZifonDemo2026!", 10);
+
+  // 1. Demo & Team Users
+  const demoUser = await prisma.user.upsert({
+    where: { email: "demo@zifon.ai" },
+    update: { name: "Alex Rivera" },
+    create: {
+      email: "demo@zifon.ai",
+      passwordHash,
+      name: "Alex Rivera",
+      role: "USER",
+    },
+  });
+
+  const teamSpecs = [
+    { email: "sarah@zifon.ai", name: "Sarah Chen" },
+    { email: "daniel@zifon.ai", name: "Daniel Kim" },
+    { email: "priya@zifon.ai", name: "Priya Patel" },
+    { email: "marcus@zifon.ai", name: "Marcus Vance" },
+  ];
+
+  const teamUsers = [];
+  for (const spec of teamSpecs) {
+    const u = await prisma.user.upsert({
+      where: { email: spec.email },
+      update: { name: spec.name },
+      create: {
+        email: spec.email,
+        passwordHash,
+        name: spec.name,
+        role: "USER",
+      },
+    });
+    teamUsers.push(u);
+  }
+
+  // 2. Workspaces
+  const primaryWs = await prisma.workspace.upsert({
+    where: { slug: "zifon-enterprise-labs" },
+    update: {},
+    create: {
+      name: "Zifon Enterprise Labs",
+      slug: "zifon-enterprise-labs",
+      plan: "PRO",
+      billingCycle: "MONTHLY",
+      theme: "LIGHT",
+      aiCreditsUsed: 6420,
+      aiCreditsLimit: 25000,
+      runsUsed: 18420,
+      runsLimit: 50000,
+    },
+  });
+
+  const sandboxWs = await prisma.workspace.upsert({
+    where: { slug: "growth-sandbox" },
+    update: {},
+    create: {
+      name: "Growth Sandbox",
+      slug: "growth-sandbox",
+      plan: "STARTER",
+      billingCycle: "MONTHLY",
+      theme: "DARK",
+      aiCreditsUsed: 320,
+      aiCreditsLimit: 2500,
+      runsUsed: 145,
+      runsLimit: 1000,
+    },
+  });
+
+  // 3. Memberships
+  await prisma.workspaceMember.upsert({
+    where: {
+      workspaceId_userId: { workspaceId: primaryWs.id, userId: demoUser.id },
+    },
+    update: { role: "OWNER", status: "ACTIVE" },
+    create: {
+      workspaceId: primaryWs.id,
+      userId: demoUser.id,
+      role: "OWNER",
+      status: "ACTIVE",
+    },
+  });
+
+  await prisma.workspaceMember.upsert({
+    where: {
+      workspaceId_userId: { workspaceId: sandboxWs.id, userId: demoUser.id },
+    },
+    update: { role: "OWNER", status: "ACTIVE" },
+    create: {
+      workspaceId: sandboxWs.id,
+      userId: demoUser.id,
+      role: "OWNER",
+      status: "ACTIVE",
+    },
+  });
+
+  const roles = ["ADMIN", "MEMBER", "MEMBER", "VIEWER"];
+  for (let i = 0; i < teamUsers.length; i++) {
+    await prisma.workspaceMember.upsert({
+      where: {
+        workspaceId_userId: {
+          workspaceId: primaryWs.id,
+          userId: teamUsers[i].id,
+        },
+      },
+      update: { role: roles[i] },
+      create: {
+        workspaceId: primaryWs.id,
+        userId: teamUsers[i].id,
+        role: roles[i],
+        status: "ACTIVE",
+      },
+    });
+  }
+
+  // Only seed relational time-series/records if not already populated for primaryWs
+  const existingMetrics = await prisma.metricPoint.count({
+    where: { workspaceId: primaryWs.id },
+  });
+
+  if (existingMetrics === 0) {
+    // 4. 90 Days of Telemetry Metrics
+    const now = new Date();
+    const metricRows = [];
+    for (let d = 89; d >= 0; d--) {
+      const ts = new Date(now.getTime() - d * 24 * 60 * 60 * 1000);
+      ts.setHours(12, 0, 0, 0);
+      const growthFactor = 1 + (89 - d) * 0.0085;
+      const weeklyWave = Math.sin((d / 7) * Math.PI * 2) * 0.14;
+      const noise = ((d * 37) % 19 - 9) * 0.012;
+      const mult = growthFactor * (1 + weeklyWave + noise);
+
+      const incomingOps = Math.round(2150 * mult);
+      const automatedRuns = Math.round(1180 * mult);
+      const activeLeads = Math.round(980 * mult);
+      const failedRuns = Math.max(0, Math.round(1.6 + ((d * 13) % 4) - (89 - d) * 0.015));
+      const revenue = Math.round((4200 * mult + (d % 5) * 180) * 100) / 100;
+      const avgLatencyMs = Math.max(115, Math.round(260 - (89 - d) * 0.9 + ((d * 17) % 35)));
+      const hoursSaved = Math.round((automatedRuns * 0.042) * 10) / 10;
+
+      metricRows.push({
+        workspaceId: primaryWs.id,
+        timestamp: ts,
+        incomingOps,
+        automatedRuns,
+        activeLeads,
+        failedRuns,
+        revenue,
+        avgLatencyMs,
+        hoursSaved,
+      });
+    }
+    await prisma.metricPoint.createMany({ data: metricRows });
+
+    // Seed 14 days for sandbox workspace too
+    const sandboxMetrics = [];
+    for (let d = 13; d >= 0; d--) {
+      const ts = new Date(now.getTime() - d * 24 * 60 * 60 * 1000);
+      sandboxMetrics.push({
+        workspaceId: sandboxWs.id,
+        timestamp: ts,
+        incomingOps: 180 + d * 12,
+        automatedRuns: 95 + d * 8,
+        activeLeads: 44 + d * 3,
+        failedRuns: d % 3,
+        revenue: 640 + d * 45,
+        avgLatencyMs: 210 + (d % 20),
+        hoursSaved: 6.4 + d * 0.4,
+      });
+    }
+    await prisma.metricPoint.createMany({ data: sandboxMetrics });
+
+    // 5. Workflows (6 realistic visual AI workflows)
+    const wf1Graph = makeGraph(
+      [
+        { id: "n1", type: "trigger_lead", x: 60, y: 140, label: "New Inbound Lead", category: "trigger", config: { source: "Webhook / Form" } },
+        { id: "n2", type: "ai_scorer", x: 320, y: 140, label: "AI ICP Lead Scorer", category: "ai", config: { model: "zifon-neural-v4", threshold: 75 } },
+        { id: "n3", type: "logic_branch", x: 580, y: 140, label: "Score >= 75?", category: "logic", config: { expression: "score >= 75" } },
+        { id: "n4", type: "action_slack", x: 850, y: 60, label: "Alert #enterprise-sales", category: "action", config: { channel: "#enterprise-sales", priority: "high" } },
+        { id: "n5", type: "action_email", x: 850, y: 230, label: "Send AI Nurture Sequence", category: "action", config: { template: "smart-nurture-v2" } },
+      ],
+      [
+        { id: "e1-2", source: "n1", target: "n2" },
+        { id: "e2-3", source: "n2", target: "n3" },
+        { id: "e3-4", source: "n3", target: "n4", label: "High Intent" },
+        { id: "e3-5", source: "n3", target: "n5", label: "Standard" },
+      ]
+    );
+
+    const wf2Graph = makeGraph(
+      [
+        { id: "n1", type: "trigger_threshold", x: 60, y: 140, label: "Latency Spike > 450ms", category: "trigger", config: { metric: "avgLatencyMs", operator: ">", value: 450 } },
+        { id: "n2", type: "ai_classifier", x: 320, y: 140, label: "Root-Cause AI Diagnosis", category: "ai", config: { model: "zifon-ops-fast", context: "last_15m_traces" } },
+        { id: "n3", type: "action_http", x: 590, y: 80, label: "Auto-Scale Worker Pool", category: "action", config: { url: "https://api.internal/scale", replicas: "+2" } },
+        { id: "n4", type: "action_slack", x: 860, y: 140, label: "Post Incident Summary", category: "action", config: { channel: "#ops-incidents" } },
+      ],
+      [
+        { id: "e1-2", source: "n1", target: "n2" },
+        { id: "e2-3", source: "n2", target: "n3" },
+        { id: "e3-4", source: "n3", target: "n4" },
+      ]
+    );
+
+    const wf3Graph = makeGraph(
+      [
+        { id: "n1", type: "trigger_webhook", x: 60, y: 140, label: "Support Ticket Created", category: "trigger", config: { endpoint: "support-intake" } },
+        { id: "n2", type: "ai_sentiment", x: 320, y: 140, label: "Sentiment & Intent AI", category: "ai", config: { detectUrgency: true, languages: "auto" } },
+        { id: "n3", type: "ai_summarizer", x: 580, y: 140, label: "Draft Recommended Reply", category: "ai", config: { tone: "empathetic-concise" } },
+        { id: "n4", type: "action_crm", x: 840, y: 140, label: "Route & Tag in Linear", category: "action", config: { team: "Customer Experience" } },
+      ],
+      [
+        { id: "e1-2", source: "n1", target: "n2" },
+        { id: "e2-3", source: "n2", target: "n3" },
+        { id: "e3-4", source: "n3", target: "n4" },
+      ]
+    );
+
+    const wf4Graph = makeGraph(
+      [
+        { id: "n1", type: "trigger_schedule", x: 60, y: 140, label: "Daily 08:30 AM Cron", category: "trigger", config: { cron: "30 8 * * 1-5" } },
+        { id: "n2", type: "ai_summarizer", x: 340, y: 140, label: "Synthesize 24h KPIs", category: "ai", config: { includeForecast: true } },
+        { id: "n3", type: "action_email", x: 620, y: 90, label: "Email Leadership Team", category: "action", config: { recipients: "exec@zifon.ai" } },
+        { id: "n4", type: "action_slack", x: 620, y: 220, label: "Post to #daily-metrics", category: "action", config: { channel: "#daily-metrics" } },
+      ],
+      [
+        { id: "e1-2", source: "n1", target: "n2" },
+        { id: "e2-3", source: "n2", target: "n3" },
+        { id: "e2-4", source: "n2", target: "n4" },
+      ]
+    );
+
+    const wf5Graph = makeGraph(
+      [
+        { id: "n1", type: "trigger_threshold", x: 60, y: 140, label: "Usage Drop > 30%", category: "trigger", config: { window: "7d", dropPct: 30 } },
+        { id: "n2", type: "ai_scorer", x: 330, y: 140, label: "Predict Churn Probability", category: "ai", config: { horizonDays: 30 } },
+        { id: "n3", type: "action_crm", x: 610, y: 140, label: "Create CSM Playbook Task", category: "action", config: { assignee: "Account Owner" } },
+      ],
+      [
+        { id: "e1-2", source: "n1", target: "n2" },
+        { id: "e2-3", source: "n2", target: "n3" },
+      ]
+    );
+
+    const wf6Graph = makeGraph(
+      [
+        { id: "n1", type: "trigger_webhook", x: 60, y: 140, label: "Stripe Checkout Completed", category: "trigger", config: { event: "checkout.session.completed" } },
+        { id: "n2", type: "logic_transform", x: 330, y: 140, label: "Normalize Billing Payload", category: "logic", config: { mapping: "stripe_v2" } },
+        { id: "n3", type: "action_crm", x: 610, y: 140, label: "Update HubSpot Deal -> Won", category: "action", config: { stage: "CLOSED_WON" } },
+      ],
+      [
+        { id: "e1-2", source: "n1", target: "n2" },
+        { id: "e2-3", source: "n2", target: "n3" },
+      ]
+    );
+
+    const workflowSpecs = [
+      {
+        name: "AI Lead Qualification & Slack Alert",
+        description: "Automatically scores incoming B2B leads with neural ICP intelligence and routes high-intent prospects straight to Slack.",
+        category: "Sales & CRM",
+        status: "ACTIVE",
+        triggerType: "LEAD",
+        runCount: 4280,
+        successRate: 99.6,
+        avgDurationMs: 340,
+        ...wf1Graph,
+      },
+      {
+        name: "Realtime Anomaly Auto-Remediation",
+        description: "Detects telemetry latency spikes, diagnoses root cause via Zifon AI, auto-scales workers, and briefs ops on Slack.",
+        category: "DevOps & SRE",
+        status: "ACTIVE",
+        triggerType: "THRESHOLD",
+        runCount: 1842,
+        successRate: 98.9,
+        avgDurationMs: 520,
+        ...wf2Graph,
+      },
+      {
+        name: "Support Ticket Sentiment & Routing",
+        description: "Analyzes customer urgency and language in real time, drafts empathetic replies, and assigns priority queues.",
+        category: "Customer Ops",
+        status: "ACTIVE",
+        triggerType: "WEBHOOK",
+        runCount: 6910,
+        successRate: 99.4,
+        avgDurationMs: 285,
+        ...wf3Graph,
+      },
+      {
+        name: "Daily Executive KPI Digest",
+        description: "Synthesizes 24-hour growth metrics, revenue trajectory, and workflow ROI every weekday morning for leadership.",
+        category: "Analytics",
+        status: "ACTIVE",
+        triggerType: "SCHEDULE",
+        scheduleCron: "30 8 * * 1-5",
+        runCount: 312,
+        successRate: 100.0,
+        avgDurationMs: 690,
+        ...wf4Graph,
+      },
+      {
+        name: "Churn Risk Predictive Intervention",
+        description: "Monitors workspace activity drops, computes 30-day churn probability, and triggers proactive CSM outreach.",
+        category: "Retention",
+        status: "ACTIVE",
+        triggerType: "THRESHOLD",
+        runCount: 924,
+        successRate: 99.1,
+        avgDurationMs: 410,
+        ...wf5Graph,
+      },
+      {
+        name: "Webhook CRM Enricher Pipeline",
+        description: "Listens for Stripe checkout webhooks, normalizes subscription metadata, and closes deals in HubSpot.",
+        category: "Billing Ops",
+        status: "PAUSED",
+        triggerType: "WEBHOOK",
+        runCount: 1510,
+        successRate: 99.8,
+        avgDurationMs: 195,
+        ...wf6Graph,
+      },
+    ];
+
+    const createdWorkflows = [];
+    for (let i = 0; i < workflowSpecs.length; i++) {
+      const wf = await prisma.workflow.create({
+        data: {
+          workspaceId: primaryWs.id,
+          ...workflowSpecs[i],
+          lastRunAt: new Date(now.getTime() - (i * 18 + 4) * 60 * 1000),
+        },
+      });
+      createdWorkflows.push(wf);
+
+      // Seed 2 recent runs per workflow
+      for (let r = 0; r < 2; r++) {
+        const startedAt = new Date(now.getTime() - (i * 25 + r * 95 + 5) * 60 * 1000);
+        const run = await prisma.workflowRun.create({
+          data: {
+            workflowId: wf.id,
+            workspaceId: primaryWs.id,
+            status: r === 1 && i === 1 ? "FAILED" : "SUCCESS",
+            triggeredBy: r === 0 ? "webhook" : "schedule",
+            inputJson: JSON.stringify({ eventId: `evt_${i}_${r}`, source: wf.triggerType }),
+            outputJson: JSON.stringify({ processed: true, confidence: 0.96, workflow: wf.name }),
+            durationMs: wf.avgDurationMs + r * 45,
+            tokensUsed: 320 + i * 65,
+            startedAt,
+            completedAt: new Date(startedAt.getTime() + wf.avgDurationMs),
+          },
+        });
+
+        const parsedNodes = JSON.parse(wf.nodesJson) as Array<{
+          id: string;
+          data: { label: string; nodeType: string };
+        }>;
+        await prisma.runStep.createMany({
+          data: parsedNodes.map((node, idx) => ({
+            runId: run.id,
+            nodeId: node.id,
+            nodeLabel: node.data.label,
+            nodeType: node.data.nodeType,
+            status: r === 1 && i === 1 && idx === parsedNodes.length - 1 ? "FAILED" : "SUCCESS",
+            inputJson: JSON.stringify({ step: idx + 1, upstreamOk: true }),
+            outputJson: JSON.stringify({ ok: true, latencyMs: 75 + idx * 32 }),
+            durationMs: 75 + idx * 32,
+            orderIndex: idx,
+          })),
+        });
+      }
+    }
+
+    // 6. Anomalies
+    await prisma.anomaly.createMany({
+      data: [
+        {
+          workspaceId: primaryWs.id,
+          title: "Inbound API Burst on EU-West Cluster",
+          description: "Incoming automation requests spiked +44.2% above 14-day seasonal baseline during product launch window.",
+          metric: "incomingOps",
+          severity: "HIGH",
+          deviationPct: 44.2,
+          status: "OPEN",
+          detectedAt: new Date(now.getTime() - 28 * 60 * 1000),
+        },
+        {
+          workspaceId: primaryWs.id,
+          title: "Webhook Retry Spike from Stripe Endpoint",
+          description: "Transient 502 responses triggered 14 automatic retries; circuit breaker maintained 99.6% delivery.",
+          metric: "failedRuns",
+          severity: "MEDIUM",
+          deviationPct: 21.8,
+          status: "INVESTIGATING",
+          detectedAt: new Date(now.getTime() - 2.5 * 60 * 60 * 1000),
+        },
+        {
+          workspaceId: primaryWs.id,
+          title: "Enterprise Conversion Velocity Surge",
+          description: "AI-qualified leads converting to Proposal stage 31% faster after enabling instant Slack escalation.",
+          metric: "activeLeads",
+          severity: "LOW",
+          deviationPct: 31.4,
+          status: "RESOLVED",
+          detectedAt: new Date(now.getTime() - 9 * 60 * 60 * 1000),
+        },
+        {
+          workspaceId: primaryWs.id,
+          title: "P95 Inference Latency Drop (-18%)",
+          description: "Batching optimization on Natural Language classifier reduced median response time to 142ms.",
+          metric: "avgLatencyMs",
+          severity: "LOW",
+          deviationPct: -18.5,
+          status: "RESOLVED",
+          detectedAt: new Date(now.getTime() - 26 * 60 * 60 * 1000),
+        },
+        {
+          workspaceId: primaryWs.id,
+          title: "Nightly ETL Sync Timeout Warning",
+          description: "HubSpot bulk pagination approached rate-limit ceiling at 02:14 UTC; adaptive backoff engaged.",
+          metric: "failedRuns",
+          severity: "CRITICAL",
+          deviationPct: 62.0,
+          status: "OPEN",
+          detectedAt: new Date(now.getTime() - 5 * 60 * 60 * 1000),
+        },
+      ],
+    });
+
+    // 7. Leads (20 realistic B2B prospects across pipeline stages)
+    const leadData = [
+      { name: "Elena Rostova", email: "elena@veloxcloud.io", company: "Velox Cloud", role: "VP of Engineering", stage: "WON", value: 48000, aiScore: 96, source: "Product Hunt", tags: ["Enterprise", "AI Ops"] },
+      { name: "Marcus Sterling", email: "m.sterling@quantumpay.com", company: "QuantumPay", role: "CTO", stage: "PROPOSAL", value: 72000, aiScore: 93, source: "Inbound Demo", tags: ["FinTech", "SOC2"] },
+      { name: "Aisha Al-Mansoor", email: "aisha@novatech.ae", company: "NovaTech AI", role: "Head of Operations", stage: "PROPOSAL", value: 36000, aiScore: 89, source: "LinkedIn", tags: ["Scaleup", "Priority"] },
+      { name: "Liam O'Connor", email: "liam@helixbio.co", company: "HelixBio Labs", role: "Director of Data", stage: "QUALIFIED", value: 54000, aiScore: 87, source: "Organic Search", tags: ["Biotech", "Analytics"] },
+      { name: "Sofia Lindqvist", email: "sofia@nordicgrid.se", company: "NordicGrid", role: "COO", stage: "WON", value: 64000, aiScore: 95, source: "Partner Referral", tags: ["Energy", "Annual"] },
+      { name: "Kenji Takahashi", email: "kenji@sakuradata.jp", company: "SakuraData", role: "VP Product", stage: "QUALIFIED", value: 29000, aiScore: 84, source: "Docs Playground", tags: ["APAC", "Workflows"] },
+      { name: "Chloe Beaumont", email: "chloe@lumiere.fr", company: "Lumiere Retail", role: "Head of Growth", stage: "NEW", value: 18500, aiScore: 76, source: "Blog CTA", tags: ["E-Commerce"] },
+      { name: "Devon Brooks", email: "devon@stratosdev.io", company: "Stratos DevTools", role: "Founder", stage: "PROPOSAL", value: 42000, aiScore: 91, source: "GitHub", tags: ["DevTools", "Fast-Track"] },
+      { name: "Nadia Kowalski", email: "nadia@polarismed.pl", company: "Polaris Health", role: "CISO", stage: "QUALIFIED", value: 85000, aiScore: 88, source: "Enterprise Form", tags: ["HIPAA", "Security"] },
+      { name: "Rafael Morales", email: "rafael@solarislog.mx", company: "Solaris Logistics", role: "Ops Director", stage: "NEW", value: 24000, aiScore: 71, source: "Webinar", tags: ["Logistics"] },
+      { name: "Hannah Abbott", email: "hannah@vervebank.uk", company: "Verve Digital Bank", role: "Head of Automation", stage: "WON", value: 96000, aiScore: 98, source: "Executive Event", tags: ["Enterprise", "Multi-Year"] },
+      { name: "Tariq Hassan", email: "tariq@meridianai.com", company: "Meridian Systems", role: "Staff Architect", stage: "NEW", value: 31000, aiScore: 79, source: "API Docs", tags: ["Technical"] },
+      { name: "Grace Park", email: "grace@kinetix.kr", company: "Kinetix Robotics", role: "Chief of Staff", stage: "QUALIFIED", value: 44000, aiScore: 85, source: "LinkedIn", tags: ["Hardware", "AI"] },
+      { name: "Lucas Ferreira", email: "lucas@atlasfin.br", company: "Atlas FinServ", role: "VP Sales", stage: "PROPOSAL", value: 52000, aiScore: 90, source: "Inbound Demo", tags: ["LATAM", "CRM"] },
+      { name: "Maya Lin", email: "maya@orbitmedia.co", company: "Orbit Media Group", role: "Director of Analytics", stage: "NEW", value: 19000, aiScore: 68, source: "Newsletter", tags: ["Media"] },
+      { name: "Oliver Grant", email: "oliver@beaconsec.io", company: "Beacon Security", role: "VP Engineering", stage: "WON", value: 58000, aiScore: 94, source: "Partner Referral", tags: ["Cybersecurity"] },
+    ];
+
+    for (let i = 0; i < leadData.length; i++) {
+      const l = leadData[i];
+      const lead = await prisma.lead.create({
+        data: {
+          workspaceId: primaryWs.id,
+          name: l.name,
+          email: l.email,
+          company: l.company,
+          role: l.role,
+          stage: l.stage,
+          value: l.value,
+          aiScore: l.aiScore,
+          aiReasoning:
+            l.aiScore >= 90
+              ? `High-intent executive buyer (${l.role}) at ${l.company}. Strong budget fit and active multi-page technical evaluation.`
+              : l.aiScore >= 80
+              ? `Strong ICP match with clear automation pain points and active integration interest.`
+              : `Promising inbound signal from ${l.source}; recommend automated AI follow-up sequence.`,
+          source: l.source,
+          tagsJson: JSON.stringify(l.tags),
+          lastContactAt: new Date(now.getTime() - i * 8 * 60 * 60 * 1000),
+        },
+      });
+      await prisma.leadActivity.create({
+        data: {
+          leadId: lead.id,
+          type: "AI_SCORE",
+          summary: `Zifon AI scored lead at ${l.aiScore}/100 based on firmographics and ${l.source} engagement.`,
+        },
+      });
+    }
+
+    // 8. Integrations (18 realistic tools)
+    const integrationList = [
+      { provider: "slack", name: "Slack", category: "Communication", status: "CONNECTED", eventsCount: 14280 },
+      { provider: "github", name: "GitHub", category: "Engineering", status: "CONNECTED", eventsCount: 8920 },
+      { provider: "stripe", name: "Stripe", category: "Billing", status: "CONNECTED", eventsCount: 6410 },
+      { provider: "hubspot", name: "HubSpot", category: "CRM", status: "CONNECTED", eventsCount: 11250 },
+      { provider: "notion", name: "Notion", category: "Knowledge", status: "CONNECTED", eventsCount: 3840 },
+      { provider: "linear", name: "Linear", category: "Engineering", status: "CONNECTED", eventsCount: 5190 },
+      { provider: "salesforce", name: "Salesforce", category: "CRM", status: "DISCONNECTED", eventsCount: 0 },
+      { provider: "postgres", name: "PostgreSQL", category: "Database", status: "DISCONNECTED", eventsCount: 0 },
+      { provider: "discord", name: "Discord", category: "Communication", status: "DISCONNECTED", eventsCount: 0 },
+      { provider: "jira", name: "Jira Cloud", category: "Engineering", status: "DISCONNECTED", eventsCount: 0 },
+      { provider: "twilio", name: "Twilio", category: "Communication", status: "DISCONNECTED", eventsCount: 0 },
+      { provider: "zendesk", name: "Zendesk", category: "Support", status: "DISCONNECTED", eventsCount: 0 },
+      { provider: "intercom", name: "Intercom", category: "Support", status: "DISCONNECTED", eventsCount: 0 },
+      { provider: "snowflake", name: "Snowflake", category: "Data Warehouse", status: "DISCONNECTED", eventsCount: 0 },
+      { provider: "datadog", name: "Datadog", category: "Observability", status: "DISCONNECTED", eventsCount: 0 },
+      { provider: "segment", name: "Segment", category: "Analytics", status: "DISCONNECTED", eventsCount: 0 },
+      { provider: "openai", name: "OpenAI", category: "AI Models", status: "CONNECTED", eventsCount: 22400 },
+      { provider: "google-workspace", name: "Google Workspace", category: "Productivity", status: "DISCONNECTED", eventsCount: 0 },
+    ];
+
+    await prisma.integration.createMany({
+      data: integrationList.map((item, idx) => ({
+        workspaceId: primaryWs.id,
+        provider: item.provider,
+        name: item.name,
+        category: item.category,
+        status: item.status,
+        eventsCount: item.eventsCount,
+        configJson: JSON.stringify(
+          item.status === "CONNECTED"
+            ? { channel: "#zifon-alerts", syncInterval: "realtime", connectedBy: "demo@zifon.ai" }
+            : {}
+        ),
+        lastSyncedAt:
+          item.status === "CONNECTED"
+            ? new Date(now.getTime() - idx * 7 * 60 * 1000)
+            : null,
+      })),
+    });
+
+    // 9. Webhook Endpoints & Sample Events
+    const ep1 = await prisma.webhookEndpoint.create({
+      data: {
+        workspaceId: primaryWs.id,
+        name: "Inbound Lead & CRM Capture",
+        token: "whk_zifon_leads_live_01",
+        targetWorkflowId: createdWorkflows[0]?.id ?? null,
+        isActive: true,
+        lastTriggeredAt: new Date(now.getTime() - 12 * 60 * 1000),
+      },
+    });
+
+    const ep2 = await prisma.webhookEndpoint.create({
+      data: {
+        workspaceId: primaryWs.id,
+        name: "Support Ticket Triage Hook",
+        token: "whk_zifon_support_live_02",
+        targetWorkflowId: createdWorkflows[2]?.id ?? null,
+        isActive: true,
+        lastTriggeredAt: new Date(now.getTime() - 34 * 60 * 1000),
+      },
+    });
+
+    await prisma.webhookEvent.createMany({
+      data: [
+        {
+          endpointId: ep1.id,
+          workspaceId: primaryWs.id,
+          method: "POST",
+          headersJson: JSON.stringify({ "content-type": "application/json", "x-source": "website-form" }),
+          payloadJson: JSON.stringify({ event: "lead.created", email: "vp.ops@acmecorp.io", company: "Acme Corp", seats: 120 }),
+          statusCode: 200,
+          processingMs: 38,
+          createdAt: new Date(now.getTime() - 12 * 60 * 1000),
+        },
+        {
+          endpointId: ep2.id,
+          workspaceId: primaryWs.id,
+          method: "POST",
+          headersJson: JSON.stringify({ "content-type": "application/json", "x-source": "zendesk" }),
+          payloadJson: JSON.stringify({ event: "ticket.opened", priority: "urgent", subject: "SSO SAML certificate renewal" }),
+          statusCode: 200,
+          processingMs: 51,
+          createdAt: new Date(now.getTime() - 34 * 60 * 1000),
+        },
+        {
+          endpointId: ep1.id,
+          workspaceId: primaryWs.id,
+          method: "POST",
+          headersJson: JSON.stringify({ "content-type": "application/json", "x-source": "hubspot" }),
+          payloadJson: JSON.stringify({ event: "deal.stage_changed", dealId: "dl_9021", newStage: "PROPOSAL" }),
+          statusCode: 200,
+          processingMs: 29,
+          createdAt: new Date(now.getTime() - 78 * 60 * 1000),
+        },
+      ],
+    });
+
+    // 10. Pre-seeded API Keys (hashed)
+    const sampleKey1 = "zfn_live_demo_8f92a7c4b1e390d62a11c8e4";
+    const sampleKey2 = "zfn_live_ci_3d41e9a2c7b854f019a7e2c1";
+    await prisma.apiKey.createMany({
+      data: [
+        {
+          workspaceId: primaryWs.id,
+          name: "Production Backend SDK",
+          prefix: "zfn_live_demo...",
+          keyHash: crypto.createHash("sha256").update(sampleKey1).digest("hex"),
+          scopesJson: JSON.stringify(["workflows:read", "workflows:run", "analytics:read", "leads:write"]),
+          lastUsedAt: new Date(now.getTime() - 15 * 60 * 1000),
+        },
+        {
+          workspaceId: primaryWs.id,
+          name: "Analytics BI Connector",
+          prefix: "zfn_live_ci_3...",
+          keyHash: crypto.createHash("sha256").update(sampleKey2).digest("hex"),
+          scopesJson: JSON.stringify(["analytics:read", "workflows:read"]),
+          lastUsedAt: new Date(now.getTime() - 3 * 60 * 60 * 1000),
+        },
+      ],
+    });
+
+    // 11. Audit Logs
+    const auditEntries = [
+      { action: "workflow.executed", resourceType: "Workflow", actorEmail: "demo@zifon.ai", metadata: { workflow: "AI Lead Qualification & Slack Alert", durationMs: 312 } },
+      { action: "integration.connected", resourceType: "Integration", actorEmail: "sarah@zifon.ai", metadata: { provider: "slack", channel: "#enterprise-sales" } },
+      { action: "apikey.created", resourceType: "ApiKey", actorEmail: "demo@zifon.ai", metadata: { name: "Production Backend SDK" } },
+      { action: "lead.ai_scored", resourceType: "Lead", actorEmail: "system@zifon.ai", metadata: { lead: "Marcus Sterling", score: 93 } },
+      { action: "anomaly.detected", resourceType: "Anomaly", actorEmail: "system@zifon.ai", metadata: { title: "Inbound API Burst on EU-West Cluster", severity: "HIGH" } },
+      { action: "workspace.plan_active", resourceType: "Billing", actorEmail: "demo@zifon.ai", metadata: { plan: "PRO", cycle: "MONTHLY" } },
+      { action: "member.invited", resourceType: "Team", actorEmail: "demo@zifon.ai", metadata: { invited: "priya@zifon.ai", role: "MEMBER" } },
+      { action: "report.generated", resourceType: "Report", actorEmail: "daniel@zifon.ai", metadata: { title: "Q4 Automation ROI Executive Brief" } },
+    ];
+
+    await prisma.auditLog.createMany({
+      data: auditEntries.map((entry, idx) => ({
+        workspaceId: primaryWs.id,
+        actorId: demoUser.id,
+        actorEmail: entry.actorEmail,
+        action: entry.action,
+        resourceType: entry.resourceType,
+        metadataJson: JSON.stringify(entry.metadata),
+        ipAddress: `192.168.1.${10 + idx}`,
+        createdAt: new Date(now.getTime() - idx * 42 * 60 * 1000),
+      })),
+    });
+
+    // 12. Reports
+    await prisma.report.createMany({
+      data: [
+        {
+          workspaceId: primaryWs.id,
+          title: "Q4 AI Operations & Automation ROI Brief",
+          type: "EXECUTIVE",
+          schedule: "WEEKLY",
+          summaryJson: JSON.stringify({
+            totalOps: 256400,
+            hoursSaved: 1842,
+            estimatedSavingsUsd: 138150,
+            automationRatePct: 94.2,
+          }),
+          createdAt: new Date(now.getTime() - 2 * 24 * 60 * 60 * 1000),
+        },
+        {
+          workspaceId: primaryWs.id,
+          title: "Sales Pipeline & Predictive Conversion Forecast",
+          type: "PIPELINE",
+          schedule: "MONTHLY",
+          summaryJson: JSON.stringify({
+            pipelineValueUsd: 787500,
+            projectedCloseUsd: 342000,
+            avgAiScore: 86,
+          }),
+          createdAt: new Date(now.getTime() - 5 * 24 * 60 * 60 * 1000),
+        },
+        {
+          workspaceId: primaryWs.id,
+          title: "Reliability, Latency & Anomaly Audit",
+          type: "ANOMALY",
+          schedule: "DAILY",
+          summaryJson: JSON.stringify({
+            uptimePct: 99.96,
+            p95LatencyMs: 184,
+            resolvedAnomalies: 19,
+          }),
+          createdAt: new Date(now.getTime() - 12 * 60 * 60 * 1000),
+        },
+      ],
+    });
+
+    // 13. Invoices
+    const monthsAgo = (m: number) => new Date(now.getFullYear(), now.getMonth() - m, 1);
+    await prisma.invoice.createMany({
+      data: [
+        { workspaceId: primaryWs.id, number: "INV-2026-011", amountCents: 4900, status: "PAID", planName: "Pro Plan (Monthly)", periodStart: monthsAgo(1), periodEnd: monthsAgo(0) },
+        { workspaceId: primaryWs.id, number: "INV-2026-010", amountCents: 4900, status: "PAID", planName: "Pro Plan (Monthly)", periodStart: monthsAgo(2), periodEnd: monthsAgo(1) },
+        { workspaceId: primaryWs.id, number: "INV-2026-009", amountCents: 4900, status: "PAID", planName: "Pro Plan (Monthly)", periodStart: monthsAgo(3), periodEnd: monthsAgo(2) },
+        { workspaceId: primaryWs.id, number: "INV-2026-008", amountCents: 4900, status: "PAID", planName: "Pro Plan (Monthly)", periodStart: monthsAgo(4), periodEnd: monthsAgo(3) },
+      ],
+    });
+
+    // 14. Seed AI Assistant Thread
+    const thread = await prisma.chatThread.create({
+      data: {
+        workspaceId: primaryWs.id,
+        userId: demoUser.id,
+        title: "Workspace Performance & Pipeline Audit",
+      },
+    });
+
+    await prisma.chatMessage.createMany({
+      data: [
+        {
+          threadId: thread.id,
+          role: "USER",
+          content: "Give me an executive overview of our workspace metrics, open anomalies, and highest-value leads.",
+        },
+        {
+          threadId: thread.id,
+          role: "ASSISTANT",
+          content:
+            "Here is your live workspace intelligence briefing for **Zifon Enterprise Labs**:\n\n- **Automation Velocity**: Your 5 active workflows executed **14,778 runs** with a **99.4% success rate**, saving an estimated **1,842 team hours**.\n- **Open Anomalies (2)**: An EU-West inbound API burst (`+44.2%`) and a nightly HubSpot ETL rate-limit warning require attention.\n- **Top Pipeline Opportunities**: **QuantumPay ($72k, AI Score 93)** and **Polaris Health ($85k, AI Score 88)** are ready for executive outreach.\n\nWould you like me to create an auto-remediation workflow for the HubSpot rate-limit anomaly or draft outreach emails for your top leads?",
+          toolCallsJson: JSON.stringify([
+            { tool: "query_workspace_kpis", status: "completed", durationMs: 42 },
+            { tool: "list_open_anomalies", status: "completed", durationMs: 28 },
+            { tool: "rank_top_leads", status: "completed", durationMs: 31 },
+          ]),
+          widgetsJson: JSON.stringify([
+            { type: "kpi_strip", items: [{ label: "Active Workflows", value: "5" }, { label: "Success Rate", value: "99.4%" }, { label: "Open Anomalies", value: "2" }, { label: "Hot Pipeline", value: "$244k" }] },
+          ]),
+        },
+      ],
+    });
+  }
+
+  // 15. Blog Posts (Always upserted by slug)
+  const blogPosts = [
+    {
+      slug: "how-ai-is-changing-business-operations-today",
+      title: "How Artificial Intelligence Is Changing the Way Businesses Operate Today",
+      excerpt: "From autonomous workflow orchestration to real-time predictive forecasting, explore how modern teams eliminate operational drag with unified AI platforms.",
+      category: "Market Trend",
+      authorName: "Elena Vance",
+      authorRole: "Head of AI Research, Zifon",
+      readMinutes: 6,
+      featured: true,
+      publishedAt: new Date("2026-06-12T10:00:00Z"),
+      content: `## The Shift From Static Rules to Adaptive Intelligence
+
+For the past decade, enterprise automation meant brittle if-this-then-that scripts that broke the moment a payload schema shifted or customer intent became ambiguous. Today, **AI-native operations platforms like Zifon** combine deterministic reliability with neural reasoning.
+
+### 1. Continuous Predictive Visibility
+Instead of discovering revenue leaks or latency regressions in a Monday morning spreadsheet, teams deploy continuous anomaly detection across every telemetry stream. When conversion velocity shifts or an integration approaches rate limits, Zifon flags the root cause within seconds.
+
+### 2. Human-in-the-Loop Automation Hubs
+The highest-performing teams do not replace human judgment—they amplify it. By pairing visual DAG workflow orchestration with natural-language AI nodes (classification, sentiment analysis, entity extraction, and lead scoring), operations teams reclaim **20+ hours per week per operator**.
+
+### 3. Enterprise Security Without Velocity Tradeoffs
+Modern AI adoption demands zero-compromise governance: scoped API keys, immutable audit logs, role-based access control, and encrypted webhook pipelines ensure compliance teams and builders move at the exact same speed.
+
+> "Within 48 hours of unifying our CRM, Slack, and telemetry inside Zifon, our response latency dropped by 64% and qualified pipeline velocity jumped 35%."
+
+### Getting Started
+Start with one high-friction workflow—such as inbound lead qualification or support triage—measure baseline hours saved over 14 days, and scale horizontally across every department.`,
+    },
+    {
+      slug: "ten-practical-ways-to-automate-workflows-using-ai",
+      title: "Ten Practical Ways to Automate Workflows Using AI-Powered Pipelines",
+      excerpt: "Actionable blueprints for automating lead scoring, support triage, executive KPI digests, anomaly remediation, and billing enrichment.",
+      category: "Saas",
+      authorName: "Daniel Park",
+      authorRole: "Principal Solutions Architect",
+      readMinutes: 8,
+      featured: true,
+      publishedAt: new Date("2026-07-12T10:00:00Z"),
+      content: `## Practical Automation Blueprints You Can Ship Today
+
+You don't need a six-month data engineering initiative to capture immediate ROI from AI automation. Here are the ten highest-leverage workflows Zifon customers deploy in their first week:
+
+1. **Instant AI Lead Qualification**: Score every signup against your ideal customer profile and alert account executives in Slack within 2 seconds.
+2. **Multilingual Support Triage**: Classify urgency, extract account tier, and draft empathetic responses automatically.
+3. **Self-Healing Ops Alerts**: Trigger automated root-cause summaries whenever latency or error rates breach dynamic thresholds.
+4. **Daily Executive KPI Briefs**: Replace manual Monday deck-building with scheduled AI-synthesized performance digests.
+5. **Predictive Churn Intervention**: Spot 30% usage drops early and open proactive playbooks for customer success managers.
+6. **Stripe-to-CRM Revenue Sync**: Normalize subscription upgrades, trials, and expansions in real time.
+7. **Automated Security Audit Digests**: Summarize permission changes, API key creations, and webhook failures every Friday.
+8. **Meeting & Deal Note Enrichment**: Extract action items and next-step dates straight into your CRM timeline.
+9. **Webhook Schema Validation & Routing**: Clean noisy third-party payloads before they hit downstream warehouses.
+10. **What-If Forecast Alerts**: Notify finance teams when live conversion trends diverge from quarterly targets.
+
+Every single blueprint above is available as a **one-click template** inside the Zifon Automation Hub.`,
+    },
+    {
+      slug: "building-enterprise-grade-ai-governance-and-audit-trails",
+      title: "Building Enterprise-Grade AI Governance, RBAC, and Audit Trails",
+      excerpt: "How security-first engineering leaders deploy autonomous AI workflows while meeting SOC 2 Type II, GDPR, and ISO 27001 requirements.",
+      category: "Security",
+      authorName: "Priya Nair",
+      authorRole: "VP of Security & Compliance",
+      readMinutes: 7,
+      featured: false,
+      publishedAt: new Date("2026-08-24T10:00:00Z"),
+      content: `## Security Is a Force Multiplier for AI Adoption
+
+When enterprise organizations evaluate AI workflow platforms, the first question from the CISO isn't about model benchmarks—it's about **observability, least-privilege access, and deterministic auditability**.
+
+### Scoped Credentials & Key Hygiene
+Every programmatic integration should authenticate with narrow, revocable scopes (\`workflows:read\`, \`workflows:run\`, \`analytics:read\`) rather than monolithic admin tokens. Zifon stores only SHA-256 hashes of API keys and surfaces last-used telemetry in real time.
+
+### Immutable Execution Traces
+Every single node execution inside a Zifon workflow produces a timestamped trace containing input payload, output payload, latency, and triggering identity—giving compliance officers complete lineage from webhook arrival to final action.`,
+    },
+    {
+      slug: "predictive-analytics-vs-reactive-dashboards",
+      title: "Predictive Analytics vs. Reactive Dashboards: Winning the Next Quarter",
+      excerpt: "Why static BI charts keep teams looking in the rearview mirror, and how confidence-banded forecasting turns telemetry into competitive advantage.",
+      category: "Analytics",
+      authorName: "Alex Rivera",
+      authorRole: "Co-Founder & CEO, Zifon",
+      readMinutes: 5,
+      featured: false,
+      publishedAt: new Date("2026-09-18T10:00:00Z"),
+      content: `## Looking Forward Instead of Backward
+
+Traditional BI tools excel at telling you what went wrong last month. **Predictive analytics** tells you what will happen next month—and gives you interactive levers to change the outcome today.
+
+Inside Zifon Analytics Studio, every revenue, volume, and retention series is automatically paired with seasonal trend decomposition, 95% confidence forecast cones, and an interactive **What-If ROI Simulator** so operators can test growth scenarios in real time.`,
+    },
+  ];
+
+  for (const post of blogPosts) {
+    await prisma.blogPost.upsert({
+      where: { slug: post.slug },
+      update: {
+        title: post.title,
+        excerpt: post.excerpt,
+        content: post.content,
+        category: post.category,
+        featured: post.featured,
+      },
+      create: post,
+    });
+  }
+
+  console.log("Zifon seed completed successfully!");
+}
+
+main()
+  .catch((e) => {
+    console.error("Seed error:", e);
+    process.exit(1);
+  })
+  .finally(async () => {
+    await prisma.$disconnect();
+  });

@@ -1,0 +1,123 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --font-sans: var(--font-jakarta), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --color-obsidian: #05060f;
+  --color-obsidian-soft: #080914;
+  --color-obsidian-card: #0b0c18;
+  --color-obsidian-elevated: #111327;
+  --color-zifon-primary: #635bff;
+  --color-zifon-indigo: #5848e8;
+  --color-zifon-periwinkle: #7c74ff;
+  --color-zifon-lavender: #999bff;
+  --color-zifon-soft: #b8b6ff;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: #05060f;
+    color: #f8f9ff;
+  }
+
+  body {
+    font-family: var(--font-jakarta), var(--font-inter), system-ui, sans-serif;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+/* Signature Zifon Eyebrow Pill */
+.zifon-eyebrow {
+  background: linear-gradient(90deg, rgba(164, 160, 255, 0.95) 0%, rgba(116, 110, 252, 0.95) 55%, rgba(92, 84, 240, 0.95) 100%);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.55),
+    0 6px 26px rgba(109, 102, 245, 0.45);
+}
+
+/* Signature Zifon Primary CTA Button */
+.zifon-btn-primary {
+  background: linear-gradient(180deg, #9b97ff 0%, #6f68f7 52%, #554ce0 100%);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.5),
+    0 8px 30px rgba(105, 96, 255, 0.48),
+    0 0 0 1px rgba(173, 170, 255, 0.35);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+.zifon-btn-primary:hover {
+  filter: brightness(1.07);
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.6),
+    0 12px 38px rgba(115, 108, 255, 0.62),
+    0 0 0 1px rgba(196, 194, 255, 0.55);
+}
+
+/* Signature Zifon Dark Glass Card */
+.zifon-card {
+  background: linear-gradient(180deg, rgba(14, 15, 28, 0.92) 0%, rgba(9, 10, 20, 0.96) 100%);
+  border: 1px solid rgba(155, 158, 255, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.zifon-card-hover {
+  transition: border-color 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.zifon-card-hover:hover {
+  border-color: rgba(145, 148, 255, 0.32);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 16px 44px rgba(88, 76, 232, 0.14);
+}
+
+/* Halftone dot-matrix glow pattern used in Hero aura and Pre-Footer CTA */
+.zifon-dot-matrix {
+  background-image: radial-gradient(rgba(155, 156, 255, 0.55) 1.35px, transparent 1.35px);
+  background-size: 9px 9px;
+}
+
+.zifon-dot-matrix-dense {
+  background-image: radial-gradient(rgba(18, 16, 46, 0.72) 1.6px, transparent 1.6px);
+  background-size: 8px 8px;
+}
+
+/* Subtle horizontal logo marquee */
+@keyframes zifon-marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-zifon-marquee {
+  animation: zifon-marquee 30s linear infinite;
+}
+
+.animate-zifon-marquee:hover {
+  animation-play-state: paused;
+}
+
+/* Custom sleek scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #070812;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(139, 141, 248, 0.28);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(139, 141, 248, 0.48);
+}
