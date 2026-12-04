@@ -106,12 +106,16 @@ export function AppShell({
   const [newWsName, setNewWsName] = useState("");
   const [creatingWs, setCreatingWs] = useState(false);
 
-  // Keyboard shortcut Cmd+K / Ctrl+K
+  // Keyboard shortcut Cmd+K / Ctrl+K and Escape for drawers
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setCmdOpen((v) => !v);
+      } else if (e.key === "Escape") {
+        setMobileNavOpen(false);
+        setWsOpen(false);
+        setNotifOpen(false);
       }
     }
     window.addEventListener("keydown", onKeyDown);

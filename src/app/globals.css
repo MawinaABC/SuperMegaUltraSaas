@@ -121,3 +121,32 @@
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(139, 141, 248, 0.48);
 }
+
+/* React Flow Obsidian Dark Mode Controls & MiniMap Polish */
+.dark .react-flow__controls {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.dark .react-flow__controls-button {
+  background-color: #101225;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  color: #e4e6fb;
+  fill: #e4e6fb;
+}
+
+.dark .react-flow__controls-button:hover {
+  background-color: #1b1e3d;
+}
+
+.dark .react-flow__controls-button svg {
+  fill: #e4e6fb;
+}
+
+.dark .react-flow__minimap {
+  background-color: #0b0d1c !important;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+}

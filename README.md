@@ -1,0 +1,103 @@
+# Zifon — AI Operations, Visual Workflow Automation & Predictive Analytics SaaS
+
+> **Enhance Productivity with Smart AI Solutions.** A full-stack, multi-tenant, production-grade AI SaaS platform featuring a pixel-faithful obsidian marketing site, dual-theme workspace (Crisp Light + Obsidian Dark), visual `@xyflow/react` DAG workflow builder with a real server-side execution engine, OLS 95% confidence-banded forecasting, live database tool-calling AI Copilot, AI-scored CRM, live webhook receiver, scoped SHA-256 Public REST API v1, and immutable compliance audit logs.
+
+---
+
+## Key Capabilities
+
+| Module | Route | Highlights |
+| --- | --- | --- |
+| **Marketing & Docs Site** | `/`, `/about`, `/features`, `/pricing`, `/integrations`, `/blog`, `/changelog`, `/contact`, `/docs` | 12-section dark obsidian landing page with interactive live Hero dashboard preview, 5-card animated bento grid, interactive ROI calculator, searchable 18+ integrations catalog, and DB-backed blog & newsletter. |
+| **Auth & Multi-Tenancy** | `/login`, `/signup`, `/onboarding` | Real bcrypt + HS256 HttpOnly JWT sessions, 1-click Enterprise Demo Workspace login, multi-workspace switcher, and guided 3-step onboarding. |
+| **Command Center Dashboard** | `/app` | Live KPI aggregations, `7D / 30D / 90D` Recharts telemetry with CSV export, Live Traffic Burst simulator, Realtime Event Stream, and `Cmd+K` global Command Palette. |
+| **Visual AI Workflow Studio** | `/app/workflows`, `/app/workflows/[id]` | Drag-and-drop `@xyflow/react` node graph editor (14 categorized Trigger, AI, Logic & Action nodes), 6 one-click templates, topological DAG execution engine, and live step-by-step JSON trace replay. |
+| **Predictive Analytics Studio** | `/app/analytics` | OLS linear trend + seasonal forecasting with 95% confidence cones, interactive What-If ROI Simulator, cohort retention heatmap, conversion funnel, and 1-click Anomaly Auto-Remediation. |
+| **Natural Language AI Copilot** | `/app/assistant` | Multi-thread workspace AI agent with live Prisma DB tool-calling (`/audit`, `/forecast`, `/leads`, `/create-workflow`), inline KPI/table widgets, and direct workflow deployment from chat. |
+| **AI Lead & Operations CRM** | `/app/leads` | Kanban board + searchable table views, explainable 0–100 neural ICP lead scoring, slide-over activity drawer, and CSV export. |
+| **Integrations & Live Webhooks** | `/app/integrations`, `/api/webhooks/[token]` | 18+ enterprise connectors + real live incoming webhook endpoints that log payloads/latency and automatically trigger linked DAG workflows. |
+| **Enterprise Security & API v1** | `/app/security`, `/api/v1/*` | Reveal-once `zfn_live_*` scoped API keys (SHA-256 hashed), live interactive Bearer API v1 tester (`/api/v1/workflows`, `/api/v1/metrics`, `/api/v1/leads`), compliance posture, and searchable immutable Audit Log. |
+| **Reports, Team & Billing** | `/app/reports`, `/app/team`, `/app/billing`, `/app/settings` | Live executive report snapshots (JSON & Print/PDF), RBAC team invites & role management, plan upgrades with usage meters & printable invoice receipts, and Light/Dark theme persistence. |
+
+---
+
+## Architecture Overview
+
+```mermaid
+flowchart LR
+  User["Browser / API Client"] --> Next["Next.js 15 App Router"]
+  Next --> Auth["HS256 JWT + SHA-256 Bearer v1"]
+  Next --> Engine["Topological DAG Workflow Engine"]
+  Next --> Forecast["OLS 95% CI Forecasting Engine"]
+  Next --> Copilot["Workspace Tool-Calling AI Copilot"]
+  Engine --> Prisma["Prisma 6 ORM (22+ Models)"]
+  Forecast --> Prisma
+  Copilot --> Prisma
+  Prisma --> DB[("SQLite / PostgreSQL")]
+```
+
+---
+
+## Quick Start (Zero External Dependencies)
+
+```bash
+# 1. Install dependencies
+pnpm install
+
+# 2. Copy environment config (already pre-configured for local SQLite)
+cp .env.example .env
+
+# 3. Push Prisma schema and seed realistic enterprise demo data
+npm run db:setup
+
+# 4. Run development server
+npm run dev
+```
+
+Open **http://localhost:3000** — or click **Launch Live Demo** / sign in at **http://localhost:3000/login** with:
+
+- **Email**: `demo@zifon.ai`
+- **Password**: `ZifonDemo2026!`
+
+---
+
+## Testing & Verification
+
+```bash
+# Run full Vitest automated test suite
+npm run test
+
+# Strict TypeScript verification
+npx tsc --noEmit
+
+# Full production build
+npm run build
+```
+
+---
+
+## Public REST API v1 & Live Webhooks
+
+Generate a scoped Bearer API key inside **Security & API** (`/app/security`):
+
+```bash
+# List workspace workflows
+curl -X GET "http://localhost:3000/api/v1/workflows" \
+  -H "Authorization: Bearer zfn_live_YOUR_KEY"
+
+# Trigger an incoming webhook bound to a workflow
+curl -X POST "http://localhost:3000/api/webhooks/whk_zifon_leads_live_01" \
+  -H "Content-Type: application/json" \
+  -d '{"event": "lead.created", "company": "Acme Corp", "seats": 150}'
+```
+
+---
+
+## Tech Stack
+
+- **Framework**: Next.js 15 (App Router), React 19, TypeScript 5
+- **Styling**: Tailwind CSS v4, Framer Motion, Lucide Icons
+- **Database**: Prisma 6 ORM with SQLite (drop-in PostgreSQL ready)
+- **Visualization & Graph**: Recharts, React Flow (`@xyflow/react`)
+- **Security**: `bcryptjs`, `jose` (HS256 JWT), Node `crypto` (SHA-256 API keys), Zod
+- **Testing**: Vitest 3

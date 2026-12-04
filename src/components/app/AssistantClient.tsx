@@ -38,6 +38,33 @@ const QUICK_PROMPTS = [
   { label: "Build Churn Prevention Workflow", prompt: "/create-workflow Predictive Churn Prevention" },
 ];
 
+function renderFormattedText(text: string) {
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("**") && part.endsWith("**")) {
+      return (
+        <strong key={idx} className="font-bold text-slate-950 dark:text-white">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith("`") && part.endsWith("`")) {
+      return (
+        <code
+          key={idx}
+          className="rounded bg-indigo-500/15 px-1.5 py-0.5 font-mono text-[11px] text-[#5b4ce6] dark:text-[#c7c5ff]"
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    if (part.startsWith("*") && part.endsWith("*")) {
+      return <em key={idx}>{part.slice(1, -1)}</em>;
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
+
 export function AssistantClient() {
   const [threads, setThreads] = useState<ThreadItem[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -123,7 +150,7 @@ export function AssistantClient() {
   }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-5 h-[calc(100vh-8.5rem)] min-h-[600px]">
+    <div className="grid grid-cols-1 md:grid-cols-[240px_1fr] gap-5 h-[calc(100vh-8.5rem)] min-h-[600px]">
       {/* Left Thread Sidebar */}
       <aside className="rounded-2xl border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#0c0d1b] p-4 flex flex-col">
         <button
@@ -251,7 +278,7 @@ export function AssistantClient() {
                     )}
 
                     <div className="whitespace-pre-line text-xs sm:text-sm">
-                      {msg.content}
+                      {isUser ? msg.content : renderFormattedText(msg.content)}
                     </div>
 
                     {/* Inline Live Widgets */}

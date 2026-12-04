@@ -126,7 +126,7 @@ export function AnalyticsClient() {
           </p>
         </div>
 
-        <div className="inline-flex items-center rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0c0d1b] p-1 text-xs font-semibold">
+        <div className="inline-flex items-center rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0c0d1b] p-1 text-xs font-semibold shrink-0">
           {(
             [
               { id: "revenue", label: "Revenue ($)" },
@@ -138,7 +138,7 @@ export function AnalyticsClient() {
               key={m.id}
               type="button"
               onClick={() => setMetric(m.id)}
-              className={`rounded-lg px-3 py-1.5 transition cursor-pointer ${
+              className={`whitespace-nowrap rounded-lg px-3 py-1.5 transition cursor-pointer ${
                 metric === m.id
                   ? "bg-[#5e54f0] text-white"
                   : "text-slate-500 dark:text-slate-400"

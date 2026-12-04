@@ -384,7 +384,7 @@ export function WorkflowStudioClient({ workflowId }: { workflowId: string }) {
       </div>
 
       {/* Studio 3-Column Layout: Palette | Canvas | Inspector */}
-      <div className="grid grid-cols-1 xl:grid-cols-[220px_1fr_320px] gap-4 min-h-[620px]">
+      <div className="grid grid-cols-1 lg:grid-cols-[200px_1fr_300px] gap-4 min-h-[620px]">
         {/* Left Node Palette */}
         <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0c0d1b] p-3.5 overflow-y-auto max-h-[650px] space-y-4">
           <div className="text-xs font-bold uppercase tracking-wider text-slate-400">

@@ -181,24 +181,24 @@ export function IntegrationsClient() {
           </p>
         </div>
 
-        <div className="inline-flex items-center rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0c0d1b] p-1 text-xs font-semibold">
+        <div className="inline-flex items-center rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0c0d1b] p-1 text-xs font-semibold shrink-0">
           <button
             type="button"
             onClick={() => setTab("connectors")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 cursor-pointer ${
               tab === "connectors" ? "bg-[#5e54f0] text-white" : "text-slate-500"
             }`}
           >
-            <Plug className="h-3.5 w-3.5" /> App Connectors ({integrations.filter((i) => i.status === "CONNECTED").length})
+            <Plug className="h-3.5 w-3.5 shrink-0" /> App Connectors ({integrations.filter((i) => i.status === "CONNECTED").length})
           </button>
           <button
             type="button"
             onClick={() => setTab("webhooks")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 cursor-pointer ${
               tab === "webhooks" ? "bg-[#5e54f0] text-white" : "text-slate-500"
             }`}
           >
-            <Webhook className="h-3.5 w-3.5" /> Live Webhooks ({endpoints.length})
+            <Webhook className="h-3.5 w-3.5 shrink-0" /> Live Webhooks ({endpoints.length})
           </button>
         </div>
       </div>
