@@ -53,6 +53,8 @@ export function CommandPalette({
     { id: "nav-prompts", label: "Open AI Prompt Studio & A/B Benchmarker", group: "Navigate", icon: Sparkles, action: () => router.push("/app/prompts") },
     { id: "nav-leads", label: "Open AI Lead & Operations CRM", group: "Navigate", icon: Users, action: () => router.push("/app/leads") },
     { id: "nav-int", label: "Manage Integrations & Live Webhooks", group: "Navigate", icon: Plug, action: () => router.push("/app/integrations") },
+    { id: "nav-guard", label: "Open AI Guardrails & PII Redaction Firewall", group: "Navigate", icon: ShieldCheck, action: () => router.push("/app/guardrails") },
+    { id: "nav-flags", label: "Open Feature Flags & Rollout Console", group: "Navigate", icon: Sparkles, action: () => router.push("/app/flags") },
     { id: "nav-rep", label: "Executive Reports & Exports", group: "Navigate", icon: FileText, action: () => router.push("/app/reports") },
     { id: "nav-sec", label: "Security, API Keys & Audit Logs", group: "Navigate", icon: ShieldCheck, action: () => router.push("/app/security") },
     { id: "nav-bill", label: "Billing, Usage & Plan Upgrades", group: "Navigate", icon: CreditCard, action: () => router.push("/app/billing") },

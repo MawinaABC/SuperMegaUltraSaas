@@ -31,6 +31,8 @@ import {
   Cpu,
   BookOpen,
   Keyboard,
+  ShieldAlert,
+  Flag,
 } from "lucide-react";
 import { ZifonLogo } from "@/components/brand/ZifonLogo";
 import { CommandPalette } from "./CommandPalette";
@@ -79,6 +81,8 @@ const NAV_GROUPS = [
     title: "Operations",
     items: [
       { href: "/app/integrations", label: "Integrations", icon: Plug },
+      { href: "/app/guardrails", label: "AI Guardrails", icon: ShieldAlert },
+      { href: "/app/flags", label: "Feature Flags", icon: Flag },
       { href: "/app/reports", label: "Reports", icon: FileText },
       { href: "/app/security", label: "Security & API", icon: ShieldCheck },
     ],

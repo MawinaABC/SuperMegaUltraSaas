@@ -16,7 +16,9 @@ import {
   ArrowRight,
   Layers,
   X,
+  Wand2,
 } from "lucide-react";
+import { describeCron } from "@/lib/cron-parser";
 
 interface WorkflowItem {
   id: string;
@@ -25,6 +27,7 @@ interface WorkflowItem {
   category: string;
   status: string;
   triggerType: string;
+  scheduleCron?: string | null;
   version: number;
   runCount: number;
   successRate: number;
@@ -51,6 +54,27 @@ export function WorkflowsClient() {
   const [creating, setCreating] = useState(false);
   const [runningId, setRunningId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [nlPrompt, setNlPrompt] = useState("");
+  const [synthesizing, setSynthesizing] = useState(false);
+
+  async function synthesizeWorkflow(e: React.FormEvent) {
+    e.preventDefault();
+    if (!nlPrompt.trim() || synthesizing) return;
+    setSynthesizing(true);
+    try {
+      const res = await fetch("/api/workflows/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: nlPrompt }),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        router.push(`/app/workflows/${json.workflow.id}`);
+      }
+    } finally {
+      setSynthesizing(false);
+    }
+  }
 
   async function load() {
     setLoading(true);
@@ -180,6 +204,48 @@ export function WorkflowsClient() {
         </div>
       </div>
 
+      {/* AI Prompt-to-DAG Workflow Generator */}
+      <form
+        onSubmit={synthesizeWorkflow}
+        className="rounded-2xl border border-[#635bff]/30 bg-gradient-to-r from-indigo-50/80 via-white to-violet-50/70 dark:from-[#12142d] dark:via-[#0c0d1b] dark:to-[#141132] p-4 space-y-2.5"
+      >
+        <div className="flex items-center gap-2 text-xs font-bold text-[#5b4ce6] dark:text-[#c4c3ff]">
+          <Wand2 className="h-4 w-4" /> Generate Visual Workflow from Plain English
+        </div>
+        <div className="flex flex-col sm:flex-row gap-2">
+          <input
+            value={nlPrompt}
+            onChange={(e) => setNlPrompt(e.target.value)}
+            placeholder="e.g. When a Stripe payment fails, score churn risk and alert #billing on Slack"
+            className="flex-1 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#070812] px-4 py-2.5 text-xs sm:text-sm outline-none focus:border-[#635bff]"
+          />
+          <button
+            type="submit"
+            disabled={synthesizing || !nlPrompt.trim()}
+            className="shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#6b62f8] to-[#5648e6] px-5 py-2.5 text-xs font-semibold text-white shadow-md cursor-pointer disabled:opacity-50"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            {synthesizing ? "Synthesizing DAG..." : "Synthesize Workflow"}
+          </button>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {[
+            "When a Stripe payment fails, score churn risk and notify #billing on Slack",
+            "Every weekday morning summarize executive KPIs and email founders",
+            "When an inbound lead arrives, lookup SOC 2 policy via RAG and update CRM",
+          ].map((ex) => (
+            <button
+              key={ex}
+              type="button"
+              onClick={() => setNlPrompt(ex)}
+              className="rounded-full border border-slate-200 dark:border-white/10 bg-white/80 dark:bg-white/[0.03] px-2.5 py-0.5 text-[10px] text-slate-500 dark:text-[#9c9fbe] hover:border-[#635bff] cursor-pointer"
+            >
+              {ex}
+            </button>
+          ))}
+        </div>
+      </form>
+
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
         <div className="relative flex-1 max-w-md">
@@ -285,8 +351,9 @@ export function WorkflowsClient() {
               </div>
 
               <div className="mt-5 pt-4 border-t border-slate-100 dark:border-white/[0.06] flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
-                  <Clock className="h-3 w-3" /> v{wf.version} · {wf.triggerType}
+                <span className="inline-flex items-center gap-1 text-[11px] text-slate-400 truncate">
+                  <Clock className="h-3 w-3 shrink-0" /> v{wf.version} ·{" "}
+                  {wf.scheduleCron ? describeCron(wf.scheduleCron) : wf.triggerType}
                 </span>
                 <div className="flex items-center gap-2">
                   <button

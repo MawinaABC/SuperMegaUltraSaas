@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireWorkspaceContext } from "@/lib/auth";
 import { runWorkspaceCopilot } from "@/lib/ai-copilot";
+import { scanAndRedactPayload } from "@/lib/guardrails-engine";
 
 export async function POST(
   req: NextRequest,
@@ -24,19 +25,58 @@ export async function POST(
     return NextResponse.json({ error: "Message content is required" }, { status: 400 });
   }
 
+  const policies = await prisma.guardrailPolicy.findMany({
+    where: { workspaceId: ctx.workspace.id },
+  });
+  const isPolicyOn = (rt: string) =>
+    policies.find((p) => p.ruleType === rt)?.enabled ?? true;
+
+  const scan = scanAndRedactPayload(content, {
+    blockPii: isPolicyOn("PII_REDACTION"),
+    blockInjections: isPolicyOn("PROMPT_INJECTION"),
+    blockSecrets: isPolicyOn("SECRET_BLOCKER"),
+  });
+
+  if (scan.findings.length > 0) {
+    await prisma.guardrailIncident.create({
+      data: {
+        workspaceId: ctx.workspace.id,
+        source: "copilot",
+        actionTaken: scan.action === "BLOCKED" ? "BLOCKED" : "REDACTED",
+        riskScore: scan.riskScore,
+        findingsJson: JSON.stringify(scan.findings),
+        sanitizedPreview: scan.sanitizedText.slice(0, 220),
+      },
+    });
+  }
+
   const userMsg = await prisma.chatMessage.create({
     data: {
       threadId: thread.id,
       role: "USER",
-      content,
+      content: scan.sanitizedText,
     },
   });
+
+  if (scan.action === "BLOCKED") {
+    const assistantMsg = await prisma.chatMessage.create({
+      data: {
+        threadId: thread.id,
+        role: "ASSISTANT",
+        content: `**Zifon AI Guardrails Shield Triggered (Risk ${scan.riskScore}/100):**\nYour prompt was intercepted and blocked because it triggered **${scan.findings.length} critical safety finding(s)** (${scan.findings.map((f) => f.detail).join("; ")}).\n\nThis incident has been logged in **AI Guardrails** for compliance review.`,
+        toolCallsJson: JSON.stringify([
+          { tool: "guardrails.firewall_block", status: "completed", durationMs: 8 },
+        ]),
+      },
+    });
+    return NextResponse.json({ userMessage: userMsg, assistantMessage: assistantMsg });
+  }
 
   const aiResult = await runWorkspaceCopilot({
     workspaceId: ctx.workspace.id,
     userId: ctx.user.id,
     userEmail: ctx.user.email,
-    prompt: content,
+    prompt: scan.sanitizedText,
   });
 
   const assistantMsg = await prisma.chatMessage.create({

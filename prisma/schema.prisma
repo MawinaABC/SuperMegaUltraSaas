@@ -51,9 +51,12 @@ model Workspace {
   promptTemplates  PromptTemplate[]
   promptBenchmarks PromptBenchmark[]
   shareLinks       ShareLink[]
-  knowledgeDocs    KnowledgeDoc[]
-  aiAgents         AiAgent[]
-  agentMissions    AgentMission[]
+  knowledgeDocs      KnowledgeDoc[]
+  aiAgents           AiAgent[]
+  agentMissions      AgentMission[]
+  guardrailPolicies  GuardrailPolicy[]
+  guardrailIncidents GuardrailIncident[]
+  featureFlags       FeatureFlag[]
 }
 
 model WorkspaceMember {
@@ -502,4 +505,50 @@ model AgentMission {
 
   @@index([workspaceId, createdAt])
   @@index([agentId])
+}
+
+model GuardrailPolicy {
+  id            String    @id @default(cuid())
+  workspaceId   String
+  name          String
+  ruleType      String    // PII_REDACTION | PROMPT_INJECTION | SECRET_BLOCKER | HALLUCINATION_GUARD
+  enabled       Boolean   @default(true)
+  action        String    @default("REDACT") // REDACT | BLOCK | WARN
+  triggersCount Int       @default(0)
+  updatedAt     DateTime  @updatedAt
+  workspace     Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, ruleType])
+  @@index([workspaceId])
+}
+
+model GuardrailIncident {
+  id               String    @id @default(cuid())
+  workspaceId      String
+  source           String    @default("copilot")
+  actionTaken      String    // REDACTED | BLOCKED
+  riskScore        Int       @default(0)
+  findingsJson     String    @default("[]")
+  sanitizedPreview String
+  createdAt        DateTime  @default(now())
+  workspace        Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+}
+
+model FeatureFlag {
+  id               String    @id @default(cuid())
+  workspaceId      String
+  key              String
+  name             String
+  description      String
+  enabled          Boolean   @default(true)
+  rolloutPct       Int       @default(100)
+  rulesJson        String    @default("[]")
+  evaluationsCount Int       @default(0)
+  updatedAt        DateTime  @updatedAt
+  workspace        Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, key])
+  @@index([workspaceId])
 }
